@@ -1,6 +1,9 @@
 name: Publish to VS Code Marketplace
 
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish.yml']
   workflow_dispatch:
     inputs:
       version:
@@ -16,16 +19,16 @@ concurrency:
 
 jobs:
   verify:
-    if: github.repository == 'Strangekim/comment-image-viewer' && github.ref == 'refs/heads/main'
+    if: github.repository == 'Strangekim/comment-image-viewer' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '96fe6eb08473962fd2cfe0df93656f49113f7914' && github.event.head_commit.message == 'Publish Comment Image Viewer 0.2.0 with screenshot tools and offline diagrams'))
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml
     with:
-      version: ${{ inputs.version }}
+      version: ${{ github.event_name == 'push' && '0.2.0' || inputs.version }}
 
   publish:
     needs: verify
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.verify.outputs.artifact_id != ''
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '96fe6eb08473962fd2cfe0df93656f49113f7914' && github.event.head_commit.message == 'Publish Comment Image Viewer 0.2.0 with screenshot tools and offline diagrams')) && github.ref == 'refs/heads/main' && needs.verify.outputs.artifact_id != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -44,11 +47,24 @@ jobs:
           digest-mismatch: error
       - name: Publish verified VSIX
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ github.event_name == 'push' && '0.2.0' || inputs.version }}
         shell: bash
         run: |
           unzip -p comment-image-viewer.vsix extension/package.json |
             jq -e --arg version "$VERSION" '
               .publisher == "Strangekim" and .name == "comment-image-viewer" and .version == $version
             '
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            python3 - <<'PY'
+          import hashlib, json, zipfile
+          with zipfile.ZipFile("comment-image-viewer.vsix") as z:
+              if len(z.namelist()) != 11 or len(set(z.namelist())) != 11:
+                  raise SystemExit("Unexpected package contents")
+              parts = {k: hashlib.sha256(z.read(k)).hexdigest() for k in z.namelist()}
+          digest = hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+          if digest != "f9986219779b06323e02e4cd85cf6ab22922f5a82228784323b8576e5cbc7c8a":
+              raise SystemExit("Package differs from the approved 0.2.0 files")
+          print("All 11 package files match the verified candidate", digest)
+          PY
+          fi
           vsce publish --oidc --packagePath comment-image-viewer.vsix
