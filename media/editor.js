@@ -7,7 +7,7 @@ const image = new Image();
 const marks = [], undone = [];
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 let color = '#ff526b', tool = 'box', scale = 100, limit = 420;
-let pending, drag, sizing, fit, sending = false;
+let pending, drag, sizing, fit, visibleMax = 100, sending = false;
 
 function select(group, item) {
   for (const button of $(group).children) {
@@ -34,10 +34,11 @@ function resize(value) {
   scale = clamp(Math.round(Number(value) || 1), 1, 100);
   $('size').value = $('percent').value = scale;
   fit = Math.max(1, Math.min($('stage').clientWidth - 62, canvas.width * 480 / canvas.height));
-  canvas.style.width = Math.max(1, fit * scale / 100) + 'px';
+  visibleMax = Math.max(1, Math.min(100, 100 * limit / canvas.width, 28000 / canvas.height));
+  canvas.style.width = Math.max(1, fit * Math.min(scale / visibleMax, 1)) + 'px';
   const ratio = Math.min(scale / 100, limit / canvas.width, 280 / canvas.height);
   const dims = [canvas.width, canvas.height].map(n => Math.max(1, Math.round(n * ratio)));
-  $('pixels').textContent = dims.join(' × ') + ' px inline';
+  $('pixels').textContent = dims.join(' × ') + ' px inline' + (scale > visibleMax ? ' (capped)' : '');
 }
 $('size').oninput = event => resize(event.target.value);
 $('percent').onchange = event => resize(event.target.value);
@@ -51,7 +52,8 @@ $('grip').onpointermove = e => {
   if (!sizing) return;
   const aspect = canvas.height / canvas.width;
   const delta = (e.clientX - sizing.x + (e.clientY - sizing.y) * aspect) / (1 + aspect * aspect);
-  resize(sizing.scale + 200 * delta / sizing.width);
+  const next = Math.min(sizing.scale, visibleMax) + 2 * visibleMax * delta / sizing.width;
+  resize(next >= visibleMax ? 100 : next);
 };
 $('grip').onlostpointercapture = () => { sizing = undefined; };
 function paint(mark) {
@@ -122,6 +124,7 @@ canvas.onpointerdown = e => {
   finishText();
   const { x, y } = point(e);
   if (tool === 'text') {
+    e.preventDefault();
     pending = { tool, color, x, y };
     input.value = '';
     input.hidden = false;
@@ -182,6 +185,9 @@ window.addEventListener('message', e => {
       canvas.width = image.naturalWidth;
       canvas.height = image.naturalHeight;
       limit = m.limit;
+      if (m.url.startsWith('data:image/gif') || m.url.startsWith('data:image/webp')) {
+        $('help').textContent = 'Resize without changing the original. Annotations save a still PNG, even for animated images.';
+      }
       resize(m.scale);
       draw();
       $('apply').disabled = false;

@@ -12,7 +12,7 @@ The demo shows the unreleased 0.2.0 build. The Marketplace link installs the lat
 
 1. Open a trusted local folder in VS Code 1.99 or later.
 2. Download [cart.png](docs/images/cart.png) and create `cart.js` in the same folder.
-3. Paste this into `cart.js`. The screenshot shows a bug. Two $24 bags should cost $48, but the cart displays $24.
+3. Paste this into `cart.js`. The screenshot shows a bug. Two bags at `$24` each should cost `$48`, but the cart displays `$24`.
 
 ```js
 // @img ./cart.png 100%

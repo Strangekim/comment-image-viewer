@@ -22,7 +22,10 @@ async function readScreen(){
  }
 }
 async function editImage(editor,frame,cmd,sleep){
- await cmd('commentImageViewer.edit');
+ move(1215,165);
+ await frame('09-pencil',350);
+ click(1215,165);
+ move(1200,731);
  await frame('10-panel',2500);
  let color=await readScreen(), grip=color(0x52ffcf), apply=color(0x58e4cf);
  let box=color(0xf8f8ff);
@@ -52,7 +55,10 @@ async function editImage(editor,frame,cmd,sleep){
  run('key','Return');
  move(grip.x,grip.y);
  await frame('15-marked',350);
- await motion('16-drag',grip.x,grip.y,grip.x-box.w*.15,grip.y-box.h*.15,9);
+ const label=(await readScreen())(0x101725,(x,y)=>x>X(142)&&x<X(274)&&y>Y(162)&&y<Y(214));
+ assert.ok(label.n>100,'Missing text label');
+ console.log('Verified label background on screenshot',label.n);
+ await motion('16-drag',grip.x,grip.y,grip.x-box.w*.12,grip.y-box.h*.12,9);
  await frame('17-resized',350);
  click(apply.x,apply.y);
  await sleep(1600);
@@ -69,5 +75,21 @@ async function editImage(editor,frame,cmd,sleep){
  assert.deepEqual(orig.subarray(16,24),marked.subarray(16,24));
  await fs.writeFile(path.join(process.env.CIV_DEMO,'frames','marked.png'),marked);
  await frame('19-saved',450);
+ const files=(await fs.readdir(dir)).sort();
+ await cmd('commentImageViewer.edit');
+ await frame('19b-reopen',1500);
+ const colors=await readScreen();
+ grip=colors(0x52ffcf);
+ apply=colors(0x58e4cf);
+ await motion('19c-full',grip.x,grip.y,grip.x+106,grip.y+52,5);
+ click(apply.x,apply.y);
+ move(1210,772);
+ await frame('19d-reset',1550);
+ assert.equal(editor.document.lineAt(0).text,'// @img ./.images/order-marked.png 100%');
+ assert.deepEqual(files,(await fs.readdir(dir)).sort());
+ assert.deepEqual(marked,await fs.readFile(path.join(dir,'order-marked.png')));
+ assert.deepEqual(orig,await fs.readFile(path.join(dir,'order.png')));
+ console.log('Verified size-only drag preserves both original and marked images');
+ await editor.document.save();
 }
 module.exports={editImage};
