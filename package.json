@@ -1,7 +1,7 @@
 {
   "name": "comment-image-viewer",
   "displayName": "Comment Image Viewer",
-  "description": "Keep local diagrams and screenshots visible beside code with collapsible image comments, hover previews, paste and drop.",
+  "description": "Preview diagrams and screenshots directly in code comments. Paste an image, resize it inline, or see it on hover while you edit.",
   "version": "0.1.0",
   "publisher": "Strangekim",
   "engines": {
@@ -106,11 +106,14 @@
     "image-size": "^2.0.2"
   },
   "keywords": [
-    "image",
-    "inline",
+    "image preview",
+    "inline images",
     "comments",
-    "diagram",
-    "preview"
+    "screenshots",
+    "diagrams",
+    "hover",
+    "paste image",
+    "documentation"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -119,5 +122,13 @@
     "virtualWorkspaces": {
       "supported": false
     }
+  },
+  "galleryBanner": {
+    "color": "#101C2B",
+    "theme": "dark"
+  },
+  "homepage": "https://github.com/Strangekim/comment-image-viewer#readme",
+  "bugs": {
+    "url": "https://github.com/Strangekim/comment-image-viewer/issues"
   }
 }

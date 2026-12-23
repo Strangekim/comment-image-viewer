@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-23)
 
 - Reserve space for local image previews in collapsible VS Code comment threads. Keep selections, multiple cursors and normal line breaks intact while editing. Addresses [issue #1](https://github.com/Strangekim/comment-image-viewer/issues/1).
 - Support indented image comments, optional sizing, Markdown image links, additional languages, previews on hover and opening the original beside the code.
