@@ -1,86 +1,49 @@
-name: Test and package
-
+name: Check Comment Image Viewer on Windows
 on:
   push:
-    branches: ['**']
-  pull_request:
-  workflow_call:
-    inputs:
-      version:
-        required: true
-        type: string
-    outputs:
-      artifact_id:
-        value: ${{ jobs.test.outputs.artifact_id }}
+    branches: [test/windows-visual-comments]
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    outputs:
-      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+  windows:
+    name: Windows · verify 0.2.0
+    runs-on: windows-latest
+    timeout-minutes: 16
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Check requested release version
-        if: inputs.version != ''
-        env:
-          VERSION: ${{ inputs.version }}
-        run: jq -e --arg version "$VERSION" '.version == $version' package.json
-      - run: npm ci
-      - run: npm run test:unit
-      - name: Test editing and visual layout in VS Code
+      - name: Fetch the exact preview package built at 357a32a
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51278429475
+          artifact-ids: 17638673469
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Check Windows version and preview digest
+        shell: pwsh
         run: |
-          export CIV_XVFB_FRAME_DIR="$(mktemp -d)"
-          trap 'rm -rf "$CIV_XVFB_FRAME_DIR"' EXIT
-          xvfb-run -a -s "-screen 0 1440x1024x24 -nolisten tcp -fbdir $CIV_XVFB_FRAME_DIR" npm test
-          sha256sum dist/extension.js > "$RUNNER_TEMP/tested.sha256"
-      - run: npm run vsix
-      - name: Verify VSIX identity and bundle
-        shell: bash
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, OSArchitecture | Format-List
+          $digest = (Get-FileHash comment-image-viewer.vsix -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "VSIX SHA256 $digest"
+          if ($digest -ne '4bcbeb6fdc068203b758fe6511f9f4183aef6d7cb6f42b767d0af11d198a69e0') { throw 'Unexpected VSIX' }
+      - run: npm ci --no-audit --no-fund
+      - name: Validate clean preview installation
         run: |
-          sha256sum -c "$RUNNER_TEMP/tested.sha256"
-          version=$(jq -er .version package.json)
-          unzip -p comment-image-viewer.vsix extension/package.json |
-            jq -e --arg version "$version" '
-              .publisher == "Strangekim" and .name == "comment-image-viewer" and .version == $version
-            '
-          unzip -p comment-image-viewer.vsix extension/dist/extension.js | cmp - dist/extension.js
-          unzip -p comment-image-viewer.vsix extension/readme.md | cmp - README.md
-      - name: Install VSIX in an isolated VS Code profile
-        run: xvfb-run -a node test/verify-install.cjs
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        id: upload
-        with:
-          name: comment-image-viewer-${{ github.run_attempt }}
-          path: comment-image-viewer.vsix
-          if-no-files-found: error
-          retention-days: 7
-
-  desktop:
-    if: inputs.version != '' || github.event_name == 'pull_request'
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-15-intel]
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - run: npm ci
-      - run: npm run test:unit
-      - run: npm test
+          node test/verify-install.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node -e "require('@vscode/test-electron').runVSCodeCommand(['--version']).then(r=>console.log(r.stdout))"
+      - name: Unit tests on Windows
+        if: ${{ !cancelled() }}
+        run: npm run test:unit
+      - name: VS Code desktop integration tests on Windows
+        if: ${{ !cancelled() }}
+        run: npm test
