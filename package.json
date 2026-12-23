@@ -86,7 +86,7 @@
     "lint": "eslint src",
     "test": "vscode-test",
     "test:unit": "npm run compile-tests && node --test test/*.test.cjs",
-    "vsix": "npm exec --yes --package=@vscode/vsce@4.1.1 -- vsce package --no-dependencies --out comment-image-viewer.vsix"
+    "vsix": "npm exec --yes --package=@vscode/vsce@4.1.1 -- vsce package --no-dependencies --no-rewrite-relative-links --out comment-image-viewer.vsix"
   },
   "devDependencies": {
     "@types/image-size": "^0.7.0",
