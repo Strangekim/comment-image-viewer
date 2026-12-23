@@ -66,12 +66,12 @@ jobs:
           retention-days: 7
 
   desktop:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/fix/inline-preview-and-release'
+    if: inputs.version != '' || github.event_name == 'pull_request'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel]
+        os: [windows-latest, macos-15-intel]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
