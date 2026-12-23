@@ -15,11 +15,11 @@ permissions: {}
 
 concurrency:
   group: marketplace-release
-  cancel-in-progress: ${{ github.event_name == 'push' && github.event.before == '385f9cb2a798d2cdad01372d7de1d4cebb62904c' }}
+  cancel-in-progress: false
 
 jobs:
   verify:
-    if: github.repository == 'Strangekim/comment-image-viewer' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '385f9cb2a798d2cdad01372d7de1d4cebb62904c' && github.event.head_commit.message == 'Publish 0.1.0 with the original relative paths in the Marketplace examples'))
+    if: github.repository == 'Strangekim/comment-image-viewer' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '9a7b8225e358fca97a7e48412f52c9d30b1bb38d' && github.event.head_commit.message == 'Verify 0.1.0 with the native macOS executable before Marketplace publishing'))
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml
@@ -28,7 +28,7 @@ jobs:
 
   publish:
     needs: verify
-    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '385f9cb2a798d2cdad01372d7de1d4cebb62904c' && github.event.head_commit.message == 'Publish 0.1.0 with the original relative paths in the Marketplace examples')) && github.ref == 'refs/heads/main' && needs.verify.outputs.artifact_id != ''
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '9a7b8225e358fca97a7e48412f52c9d30b1bb38d' && github.event.head_commit.message == 'Verify 0.1.0 with the native macOS executable before Marketplace publishing')) && github.ref == 'refs/heads/main' && needs.verify.outputs.artifact_id != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
