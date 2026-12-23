@@ -47,15 +47,18 @@ async function run(){
    await page.keyboard.press('Enter');
    await until(()=>ed.document.lineAt(0).text.includes('장바구니 2.png'),'No pasted reference');
    assert.equal(ed.document.lineAt(0).text,'// @img ./.images/장바구니 2.png 100%');
-   assert.ok(fs.existsSync(uri('.images/장바구니 2.png').fsPath));
-   await ed.document.save();await wait(800);await snap('02-paste');
+   const pasted=uri('.images/장바구니 2.png').fsPath, started=Date.now();
+   await until(()=>fs.statSync(pasted,{throwIfNoEntry:false})?.size>24,'Clipboard image was not written',4000);
+   console.log('Clipboard file available within',Date.now()-started,'ms of reference check');
+   const png=fs.readFileSync(pasted);
+   assert.equal(png.subarray(1,4).toString(),'PNG');
+   assert.equal(png.readUInt32BE(16),456);
+   assert.equal(png.readUInt32BE(20),223);
+   await preview('Image preview');assert.ok(await ed.document.save());await wait(800);await snap('02-paste');
   });
   const file=uri('.images/장바구니 2.png');
   if(!fs.existsSync(file.fsPath)||!ed.document.lineAt(0).text.includes('장바구니 2.png')){
-   console.log('Using independent fixture for remaining checks');
-   fs.mkdirSync(path.dirname(file.fsPath),{recursive:true});fs.copyFileSync(path.join(root,'sample.png'),file.fsPath);
-   await ed.edit(e=>e.replace(ed.document.lineAt(0).range,'// @img ./.images/장바구니 2.png 100%'));
-   await ed.document.save();await wait(950);
+   throw Error('Missing pasted image or reference');
   }
   await check('inline-layout',async()=>{
    const img=await preview('Image preview');
