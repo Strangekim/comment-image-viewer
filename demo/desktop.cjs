@@ -34,7 +34,7 @@ fs.writeFileSync(path.join(profile,'User','settings.json'),JSON.stringify({
  'workbench.secondarySideBar.defaultVisibility':'hidden','workbench.tips.enabled':false,
  'workbench.reduceMotion':'on','workbench.layoutControl.enabled':false,
  'window.commandCenter':true,'window.newWindowDimensions':'maximized','window.menuBarVisibility':'compact',
- 'window.titleBarStyle':'custom','chat.disableAIFeatures':true,'update.mode':'none','security.workspace.trust.enabled':false,
+ 'window.titleBarStyle':'custom','window.dialogStyle':'custom','chat.disableAIFeatures':true,'update.mode':'none','security.workspace.trust.enabled':false,
  'telemetry.telemetryLevel':'off','editor.minimap.enabled':false,'editor.fontSize':22,'editor.lineHeight':31,
  'editor.fontFamily':"'JetBrains Mono', monospace",'editor.fontLigatures':false,'editor.fontWeight':'500',
  'editor.cursorBlinking':'solid','editor.smoothScrolling':false,'editor.stickyScroll.enabled':false,
@@ -103,7 +103,20 @@ async function main(){
   await key('F2');await snap('rename',300);
   await p.locator('.explorer-folders-view input:visible').first().waitFor({state:'visible'});
   for(let i=0;i<4;i++){await p.keyboard.type('cart'[i]);await snap('name'+i,70)}
-  await key('Enter');await sleep(850);await key('Control+1');await key('Control+s');
+  await key('Enter');
+  const renamed=local('.images/cart.png');
+  const dialog=p.locator('.monaco-dialog-box:visible').first();
+  await until(async()=>fs.existsSync(renamed)||await dialog.count(),'Rename dialog');
+  if(!fs.existsSync(renamed)){
+   const title=await dialog.innerText();
+   console.log('Prompt',title);
+   assert.match(title,/Comment Image Viewer/i);
+   const ok=dialog.locator('.monaco-button:visible').filter({hasText:/^(&?OK|&?Yes|&?Apply)$/i}).first();
+   await snap('confirm',220);
+   if(await ok.count())await click('ok',await center(ok));else await key('Enter');
+  }
+  await until(()=>fs.existsSync(renamed),'Rename was not applied');
+  await sleep(670);await key('Control+1');await key('Control+s');
   await waitImg();await snap('renamed',520);
   console.log('Rename',fs.readFileSync(file,'utf8'));
  }catch(e){console.log('Rename step:',e.message.slice(0,180));await snap('renameIssue');await key('Escape');await key('Control+1')}
@@ -138,7 +151,7 @@ async function main(){
  await click('apply',await center(el('#apply')));
  await sleep(1100);await waitImg();await key('Control+s');await snap('applied',500);
  const result=fs.readFileSync(file,'utf8');console.log('Annotation saved',result);
- assert.ok(result.includes('-marked.png'));
+ assert.ok(result.includes('cart-marked.png'));
  const lineBox=await line(/return.*price/).boundingBox();
  await click('return',[lineBox.x+192,lineBox.y+15]);await key('End');await key('ArrowLeft');await snap('editLine');
  for(let i=0;i<6;i++){await p.keyboard.type(' * qty'[i]);await snap('code'+i,65)}
