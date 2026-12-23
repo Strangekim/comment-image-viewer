@@ -3,6 +3,9 @@ import * as vscode from 'vscode';
 import { languages, parseDirective, previewSize, resolveLocalPath } from './directives';
 import { ImageInfo, ImageResult, inspectImage } from './images';
 import { registerInsertProviders } from './insert';
+import { registerImageRenames } from './rename';
+import { registerImageEditor } from './editor';
+import { parseMermaid, mermaidAt, renderMermaid } from './mermaid';
 
 const section = 'commentImageViewer';
 const maxThreads = 16;
@@ -27,6 +30,9 @@ function markdown(doc: vscode.TextDocument, image: ImageInfo, scale: number) {
 }
 
 type Entry = { thread: vscode.CommentThread; key: string; modified: number };
+type Preview = {
+  range: vscode.Range; body: vscode.MarkdownString; name: string; modified: number; diagram?: boolean;
+};
 
 class Previews implements vscode.Disposable {
   private entries: Entry[] = [];
@@ -51,7 +57,7 @@ class Previews implements vscode.Disposable {
       const line = change.range.start.line;
       if (line >= this.doc.lineCount || this.referencedLines.has(line)) { return true; }
       const text = this.doc.lineAt(line).text;
-      return text.includes('@img') || text.includes('![');
+      return /@img|!\[|@(?:end)?mermaid/.test(text);
     })) { this.schedule(); }
   }
 
@@ -79,12 +85,25 @@ class Previews implements vscode.Disposable {
   private async update(revision: number) {
     const doc = this.doc;
     if (doc.isClosed || !supported(doc)) { return; }
-    const pending = [];
+    const pending: Promise<Preview | undefined>[] = [];
     this.referencedLines.clear();
     const cache = new Map<string, Promise<ImageResult>>();
     if (doc.lineCount <= 50000 && doc.offsetAt(doc.lineAt(doc.lineCount - 1).range.end) <= 2000000) {
       const lines = doc.getText().split(/\r\n|\n|\r/);
       for (let i = 0; i < lines.length && pending.length < maxThreads; i++) {
+        if (lines[i].includes('@mermaid')) {
+          const block = parseMermaid(lines, i, doc.languageId);
+          if (block) {
+            for (let n = i; n <= block.end; n++) { this.referencedLines.add(n); }
+            i = block.end;
+            const range = doc.lineAt(i).range;
+            pending.push(renderMermaid(block.source, config(doc).get('maxWidth', 420)).then(result =>
+              'error' in result ? undefined : {
+                range, diagram: true, name: 'Mermaid', modified: 0, body: new vscode.MarkdownString(result.markdown)
+              }));
+            continue;
+          }
+        }
         const directive = parseDirective(lines[i], doc.languageId);
         if (!directive) { continue; }
         this.referencedLines.add(i);
@@ -92,7 +111,9 @@ class Previews implements vscode.Disposable {
         const range = doc.lineAt(i).range;
         const lookup = cache.get(reference) ?? this.cache.get(reference) ?? inspect(doc, reference);
         cache.set(reference, lookup);
-        pending.push(lookup.then(image => ({ reference, scale, range, image })));
+        pending.push(lookup.then(image => 'error' in image ? undefined : {
+          range, name: path.basename(reference), modified: image.modified, body: markdown(doc, image, scale)
+        }));
       }
     }
     this.cache = cache;
@@ -100,23 +121,24 @@ class Previews implements vscode.Disposable {
     if (doc.isClosed || this.revision !== revision) { return; }
     const remaining = new Set(this.entries);
     const next: Entry[] = [];
-    for (const { reference, scale, range, image } of rows) {
-      if ('error' in image) { continue; }
-      const body = markdown(doc, image, scale);
+    for (const row of rows) {
+      if (!row) { continue; }
+      const { name, body, range, modified, diagram } = row;
       const key = body.value;
-      const previous = this.entries.find(e => remaining.has(e) && e.key === key && e.modified === image.modified);
+      const previous = this.entries.find(e => remaining.has(e) && e.key === key && e.modified === modified);
       if (previous) {
         if (!previous.thread.range?.isEqual(range)) { previous.thread.range = range; }
         remaining.delete(previous);
         next.push(previous);
       } else {
         const thread = this.controller.createCommentThread(doc.uri, range, [{
-          body, mode: vscode.CommentMode.Preview, author: { name: path.basename(reference) }
+          body, mode: vscode.CommentMode.Preview, author: { name }
         }]);
         thread.canReply = false;
-        thread.label = 'Image preview';
+        thread.label = diagram ? 'Diagram preview' : 'Image preview';
+        if (!diagram) { thread.contextValue = 'commentImageViewer.image'; }
         thread.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded;
-        next.push({ thread, key, modified: image.modified });
+        next.push({ thread, key, modified });
       }
     }
     for (const item of remaining) { item.thread.dispose(); }
@@ -186,8 +208,14 @@ export function activate(context: vscode.ExtensionContext) {
         if (!active(doc)) { return; }
         const line = doc.lineAt(position.line);
         const directive = parseDirective(line.text, doc.languageId);
-        if (!directive) { return; }
         const version = doc.version;
+        if (!directive) {
+          const block = mermaidAt(doc, position.line);
+          if (!block) { return; }
+          const result = await renderMermaid(block.source, config(doc).get('maxWidth', 420));
+          if (doc.version !== version || token.isCancellationRequested || !active(doc)) { return; }
+          return new vscode.Hover('error' in result ? result.error : new vscode.MarkdownString(result.markdown), line.range);
+        }
         const image = await inspect(doc, directive.reference);
         if (doc.version !== version || token.isCancellationRequested || !active(doc)) { return; }
         return new vscode.Hover('error' in image ? image.error : markdown(doc, image, 100), line.range);
@@ -195,5 +223,7 @@ export function activate(context: vscode.ExtensionContext) {
     })
   );
   registerInsertProviders(context);
+  registerImageRenames(context);
+  registerImageEditor(context, supported);
   sync();
 }

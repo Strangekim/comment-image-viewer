@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 (unreleased, 2026-12-23)
+
+- Save pasted screenshots in a configurable `.images` subfolder with short numbered names. Enable `commentImageViewer.promptForName` to name each file.
+- Drag the corner handle in **Resize or Annotate Image** to adjust the preview percentage.
+- Update image references when an image or its folder moves within a workspace folder in VS Code. Disable this with `commentImageViewer.updateOnRename`.
+- Mark up screenshots with rectangles, arrows and text. Applying annotations saves a separate PNG and points the current comment to it.
+- Render a subset of Mermaid diagrams inline and on hover from single-line or multiline `@mermaid` comments, entirely offline.
+
 ## 0.1.1 (2026-12-23)
 
 - Refresh the extension icon for light and dark themes. The smaller PNG reduces the download size.

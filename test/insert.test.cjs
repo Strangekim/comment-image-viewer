@@ -18,14 +18,20 @@ function setup(t) {
   const root = path.join(dir, 'workspace');
   fs.mkdirSync(root);
   const doc = { uri: uri(path.join(root, 'index.js')), languageId: 'javascript', lineAt: () => ({ isEmptyOrWhitespace: true }) };
-  const workspace = { isTrusted: true, getWorkspaceFolder: () => ({ uri: uri(root) }) };
+  const settings = {};
+  const workspace = {
+    isTrusted: true,
+    getWorkspaceFolder: () => ({ uri: uri(root) }),
+    getConfiguration: () => ({ get: (key, fallback) => settings[key] ?? fallback })
+  };
+  const window = { showWarningMessage() {} };
   const pos = { line: 0, character: 0 };
   const token = { isCancellationRequested: false };
   const selection = [{ isEmpty: true, start: pos }];
   let pasteProvider, dropProvider;
   class Edit { constructor(text) { this.insertText = text; } }
   registerInsertProviders({ subscriptions: [] }, {
-    workspace,
+    workspace, window,
     Uri: { file: uri, parse: url => uri(fileURLToPath(url)) },
     WorkspaceEdit: class { createFile(target, options) { this.created = { target, options }; } },
     DocumentDropOrPasteEditKind: { Empty: { append: () => ({}) } },
@@ -38,22 +44,98 @@ function setup(t) {
   });
   const paste = (data, triggerKind = 0) => pasteProvider.provideDocumentPasteEdits(doc, selection, data, { triggerKind }, token);
   const drop = url => dropProvider.provideDocumentDropEdits(doc, pos, new Map([['text/uri-list', string(url)]]), token);
-  return { dir, root, paste, drop, token, selection, workspace, doc };
+  return { dir, root, paste, drop, token, selection, workspace, doc, settings, window };
 }
 
-test('clipboard image is staged as an undoable edit with a unique sibling path', async t => {
+test('clipboard images use a short, unique .images path and a deferred, undoable edit', async t => {
   const { root, paste } = setup(t);
   const clipboard = new Map([['image/png', image()]]);
   const [first] = await paste(clipboard);
   const [second] = await paste(clipboard);
   const { target, options } = first.additionalEdit.created;
-  assert.equal(path.dirname(target.fsPath), root);
-  assert.match(path.basename(target.fsPath), /^comment-image-[\da-f-]+\.png$/);
-  assert.notEqual(target.fsPath, second.additionalEdit.created.target.fsPath);
+  assert.equal(target.fsPath, path.join(root, '.images', 'image.png'));
+  assert.equal(second.additionalEdit.created.target.fsPath, path.join(root, '.images', 'image-2.png'));
   assert.equal(options.overwrite, false);
   assert.deepEqual(options.contents, png);
-  assert.equal(first.insertText, formatDirective('javascript', './' + path.basename(target.fsPath)));
+  assert.equal(first.insertText, '// @img ./.images/image.png 100%');
   assert.deepEqual(fs.readdirSync(root), []);
+});
+
+test('custom folders resolve relative to the source file with portable references', async t => {
+  const { root, doc, settings, paste } = setup(t);
+  fs.mkdirSync(path.join(root, 'src'));
+  doc.uri = uri(path.join(root, 'src', 'main.py'));
+  doc.languageId = 'python';
+  const data = new Map([['image/png', image()]]);
+  settings.pasteFolder = './docs\\screens/';
+  const [nested] = await paste(data);
+  assert.equal(nested.insertText, '# @img ./docs/screens/image.png 100%');
+  assert.equal(nested.additionalEdit.created.target.fsPath, path.join(root, 'src', 'docs', 'screens', 'image.png'));
+  settings.pasteFolder = '.';
+  const [sibling] = await paste(data);
+  assert.equal(sibling.insertText, '# @img ./image.png 100%');
+  assert.deepEqual(fs.readdirSync(path.join(root, 'src')), []);
+});
+
+test('both prompted and automatic names avoid existing files, even with case differences', async t => {
+  const { root, settings, window, paste } = setup(t);
+  const folder = path.join(root, '.images');
+  fs.mkdirSync(folder);
+  for (const existing of ['image.png', 'IMAGE-2.PNG', '오류 화면.png']) {
+    fs.writeFileSync(path.join(folder, existing), 'keep');
+  }
+  const data = new Map([['image/png', image()]]);
+  assert.equal((await paste(data))[0].insertText, '// @img ./.images/image-3.png 100%');
+  settings.promptForName = true;
+  let options;
+  window.showInputBox = async box => { options = box; return '오류 화면.PNG'; };
+  const [named] = await paste(data);
+  assert.equal(named.insertText, '// @img ./.images/오류 화면-2.png 100%');
+  assert.equal(named.additionalEdit.created.options.overwrite, false);
+  assert.equal(fs.readFileSync(path.join(folder, '오류 화면.png'), 'utf8'), 'keep');
+  assert.equal(options.validateInput('login.v2'), undefined);
+  assert.equal(options.validateInput('login.png'), undefined);
+  for (const name of ['..', ' ', 'file.png/', 'a:b', '../test', 'a\\b', 'foo\nbar', 'a.jpg', 'NUL', 'CON.draft', 'x'.repeat(252)]) {
+    assert.ok(options.validateInput(name), name);
+  }
+  window.showInputBox = async () => 'login';
+  assert.equal((await paste(data))[0].insertText, '// @img ./.images/login.png 100%');
+});
+
+test('closing the name prompt, stale input or token cancellation leaves the source folder alone', async t => {
+  const { root, settings, window, paste, doc, token } = setup(t);
+  settings.promptForName = true;
+  const data = new Map([['image/png', image()]]);
+  for (const answer of [undefined, '', '../unsafe', 'unsafe\\name', 'bad-->']) {
+    window.showInputBox = async () => answer;
+    assert.equal(await paste(data), undefined);
+  }
+  window.showInputBox = async () => { doc.version = 4; return 'stale'; };
+  assert.equal(await paste(data), undefined);
+  window.showInputBox = async () => { doc.isClosed = true; return 'closed'; };
+  assert.equal(await paste(data), undefined);
+  doc.isClosed = false;
+  window.showInputBox = async () => { token.isCancellationRequested = true; return 'cancelled'; };
+  assert.equal(await paste(data), undefined);
+  assert.deepEqual(fs.readdirSync(root), []);
+});
+
+test('folder traversal, file in place of a directory and symlinked ancestors are rejected', async t => {
+  const { root, dir, doc, settings, paste } = setup(t);
+  const outside = path.join(dir, 'outside');
+  fs.mkdirSync(outside);
+  fs.symlinkSync(outside, path.join(root, 'linked'), 'junction');
+  fs.writeFileSync(path.join(root, 'file'), 'data');
+  const data = new Map([['image/png', image()]]);
+  for (const folder of ['', '..', '../outside', 'ok/../../outside', 'C:\\tmp', '/tmp', '\\\\server\\dir',
+    'linked', 'linked/sub', 'file', 'nested//folder', 'a\nb', 'dir*/', 'x-->', 'aux', 'NUL.txt']) {
+    settings.pasteFolder = folder;
+    assert.equal(await paste(data), undefined, folder);
+  }
+  doc.uri = uri(path.join(root, 'linked', 'index.js'));
+  settings.pasteFolder = '.images';
+  assert.equal(await paste(data), undefined);
+  assert.deepEqual(fs.readdirSync(outside), []);
 });
 
 test('mixed text/image clipboard uses ordinary paste unless Paste As is requested', async t => {
@@ -69,7 +151,8 @@ test('mixed text/image clipboard uses ordinary paste unless Paste As is requeste
 });
 
 test('dropping a local workspace image inserts a relative link and never copies the image', async t => {
-  const { root, drop } = setup(t);
+  const { root, drop, settings } = setup(t);
+  settings.promptForName = true;
   const local = path.join(root, 'image one.png');
   fs.writeFileSync(local, png);
   const result = await drop(pathToFileURL(local).href);

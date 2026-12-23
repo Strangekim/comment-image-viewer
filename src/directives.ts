@@ -19,8 +19,8 @@ export interface Directive {
   scale: number;
 }
 
-export function parseDirective(line: string, languageId: string): Directive | undefined {
-  if (line.length > 4096 || (!line.includes('@img') && !line.includes('!['))) { return; }
+export function commentBody(line: string, languageId: string): string | undefined {
+  if (line.length > 4096) { return; }
   const text = line.trim();
   let body: string;
   if (slashes.includes(languageId) && text.startsWith('//')) {
@@ -34,6 +34,13 @@ export function parseDirective(line: string, languageId: string): Directive | un
     body = text.slice(2, -2).trim();
   } else { return; }
 
+  return body;
+}
+
+export function parseDirective(line: string, languageId: string): Directive | undefined {
+  if (line.length > 4096 || (!line.includes('@img') && !line.includes('!['))) { return; }
+  let body = commentBody(line, languageId);
+  if (!body) { return; }
   const matched = /\s+(\d{1,3})%$/.exec(body);
   const scale = matched ? Number(matched[1]) : 100;
   if (scale < 1 || scale > 100) { return; }

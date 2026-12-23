@@ -1,8 +1,8 @@
 {
   "name": "comment-image-viewer",
   "displayName": "Comment Image Viewer",
-  "description": "Preview diagrams and screenshots directly in code comments. Paste an image, resize it inline, or see it on hover while you edit.",
-  "version": "0.1.1",
+  "description": "Paste screenshots into comments, resize and annotate them, keep paths in sync on rename, and preview Mermaid diagrams in VS Code.",
+  "version": "0.2.0",
   "publisher": "Strangekim",
   "engines": {
     "vscode": "^1.99.0"
@@ -30,6 +30,12 @@
         "command": "commentImageViewer.refresh",
         "title": "Refresh Image Previews",
         "category": "Comment Image Viewer"
+      },
+      {
+        "command": "commentImageViewer.edit",
+        "title": "Resize or Annotate Image",
+        "category": "Comment Image Viewer",
+        "icon": "$(edit)"
       }
     ],
     "configuration": {
@@ -58,8 +64,35 @@
           "maximum": 1200,
           "scope": "resource",
           "description": "Maximum preview width in pixels. Height is limited to 280 pixels."
+        },
+        "commentImageViewer.pasteFolder": {
+          "type": "string",
+          "default": ".images",
+          "scope": "resource",
+          "description": "Folder for pasted screenshots, relative to the source file. Use . to save beside the source file."
+        },
+        "commentImageViewer.promptForName": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Ask for a filename when you paste a screenshot. The extension adds the image suffix."
+        },
+        "commentImageViewer.updateOnRename": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Update image comment paths when you move or rename local images in VS Code."
         }
       }
+    },
+    "menus": {
+      "comments/commentThread/title": [
+        {
+          "command": "commentImageViewer.edit",
+          "group": "navigation",
+          "when": "commentThread == commentImageViewer.image"
+        }
+      ]
     }
   },
   "author": {
@@ -103,6 +136,7 @@
     "typescript": "^5.8.2"
   },
   "dependencies": {
+    "beautiful-mermaid": "0.1.3",
     "image-size": "^2.0.2"
   },
   "keywords": [
@@ -113,7 +147,9 @@
     "diagrams",
     "hover",
     "paste image",
-    "documentation"
+    "documentation",
+    "mermaid",
+    "annotations"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
