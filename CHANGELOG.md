@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 (2026-12-23)
+
+- Refresh the extension icon for light and dark themes. The smaller PNG reduces the download size.
+
 ## 0.1.0 (2026-12-23)
 
 - Reserve space for local image previews in collapsible VS Code comment threads. Keep selections, multiple cursors and normal line breaks intact while editing. Addresses [issue #1](https://github.com/Strangekim/comment-image-viewer/issues/1).

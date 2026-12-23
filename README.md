@@ -4,7 +4,7 @@ Keep a diagram, screenshot or reference image next to the code it explains. Add 
 
 ![VS Code demo showing an image comment, editing the line below, resizing the preview and toggling it off and on](https://raw.githubusercontent.com/Strangekim/comment-image-viewer/e705fdd627527eeb32ada0972c3722c9b4bf8679/docs/images/preview.gif)
 
-[한국어 사용법](https://github.com/Strangekim/comment-image-viewer/blob/main/docs/ko.md) · [Download the example image](https://raw.githubusercontent.com/Strangekim/comment-image-viewer/e705fdd627527eeb32ada0972c3722c9b4bf8679/docs/images/echo.png) · [What's new in 0.1.0](https://github.com/Strangekim/comment-image-viewer/blob/main/CHANGELOG.md)
+[한국어 사용법](https://github.com/Strangekim/comment-image-viewer/blob/main/docs/ko.md) · [Download the example image](https://raw.githubusercontent.com/Strangekim/comment-image-viewer/e705fdd627527eeb32ada0972c3722c9b4bf8679/docs/images/echo.png) · [Changelog](https://github.com/Strangekim/comment-image-viewer/blob/main/CHANGELOG.md)
 
 ## Try it in a minute
 

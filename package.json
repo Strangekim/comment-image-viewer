@@ -2,7 +2,7 @@
   "name": "comment-image-viewer",
   "displayName": "Comment Image Viewer",
   "description": "Preview diagrams and screenshots directly in code comments. Paste an image, resize it inline, or see it on hover while you edit.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "Strangekim",
   "engines": {
     "vscode": "^1.99.0"
