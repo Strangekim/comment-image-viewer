@@ -1,0 +1,48 @@
+name: Announce Comment Image Viewer 0.1.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/announce-0.1.1.yml']
+permissions: {}
+jobs:
+  announce:
+    if: >-
+      github.repository == 'Strangekim/comment-image-viewer' &&
+      github.event.before == '908c397835eec90c506d403c161ef3d3eada1bad' &&
+      github.event.head_commit.message == 'Announce Comment Image Viewer v0.1.1 on GitHub Releases'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the GitHub notes for the existing Marketplace version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -eu
+          if gh release view v0.1.1 > /dev/null 2>&1; then exit 0; fi
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          **[Install for VS Code](https://marketplace.visualstudio.com/items?itemName=Strangekim.comment-image-viewer)** · [한국어 데모와 사용법](https://github.com/Strangekim/comment-image-viewer/blob/main/docs/ko.md)
+
+          Working on a delay effect? Keep the waveform above the parameters you’re tuning. The same trick works for a layout screenshot above a CSS rule or a flowchart above a Python function.
+
+          Save [echo.png](https://raw.githubusercontent.com/Strangekim/comment-image-viewer/e705fdd627527eeb32ada0972c3722c9b4bf8679/docs/images/echo.png) next to `delay.js` in a trusted local project and try this.
+
+          ```js
+          // @img ./echo.png 100%
+          const delayMs = 250;
+          const feedback = 0.45;
+          const mix = 0.35;
+          ```
+
+          ![Editing the mix value below the waveform, resizing the image, and toggling previews in VS Code](https://raw.githubusercontent.com/Strangekim/comment-image-viewer/e705fdd627527eeb32ada0972c3722c9b4bf8679/docs/images/preview.gif)
+
+          **Coming from 0.0.10?** Your existing comments still work. The 0.1 series gives each preview its own space, so you can edit the very next line without the image covering it. Paste a screenshot on a blank line or switch to `hover` for a compact view.
+
+          This patch adds the new icon and cuts the VSIX from 527 KiB to 65 KiB. [Full changelog](https://github.com/Strangekim/comment-image-viewer/blob/main/CHANGELOG.md)
+
+          **한국어** · 주석에 이미지 경로를 적으면 코드 바로 위에서 그림을 볼 수 있습니다. 예제의 `100%`를 `65%`로 바꾸면 아래 코드가 가려지지 않고 그림 크기에 맞춰 움직입니다.
+          NOTES
+          gh release create v0.1.1 --target '908c397835eec90c506d403c161ef3d3eada1bad' --title 'v0.1.1 · Keep diagrams in view while you edit in VS Code' --notes-file "$RUNNER_TEMP/notes.md"
