@@ -1,15 +1,89 @@
-import * as assert from 'assert';
-
-// You can import and use all API from the 'vscode' module
-// as well as import your extension to test it
+import * as assert from 'node:assert/strict';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
-// import * as myExtension from '../../extension';
 
-suite('Extension Test Suite', () => {
-	vscode.window.showInformationMessage('Start all tests.');
+const settle = () => new Promise(resolve => setTimeout(resolve, 450));
+const id = 'Strangekim.comment-image-viewer';
+const command = 'commentImageViewer.toggle';
+const execute = vscode.commands.executeCommand;
 
-	test('Sample test', () => {
-		assert.strictEqual(-1, [1, 2, 3].indexOf(5));
-		assert.strictEqual(-1, [1, 2, 3].indexOf(0));
-	});
+suite('Comment Image Viewer in VS Code', () => {
+  let editor: vscode.TextEditor;
+  let original: string;
+
+  setup(async () => {
+    const extension = vscode.extensions.getExtension(id);
+    assert.ok(extension);
+    await extension.activate();
+    const fixture = vscode.Uri.file(path.join(extension.extensionPath, 'test', 'test.js'));
+    editor = await vscode.window.showTextDocument(fixture);
+    original = editor.document.getText();
+    await settle();
+  });
+
+  teardown(async () => {
+    await execute('workbench.action.revertAndCloseActiveEditor');
+  });
+
+  async function preview() {
+    const hovers = await execute<vscode.Hover[]>('vscode.executeHoverProvider',
+      editor.document.uri, new vscode.Position(0, 5));
+    return hovers.flatMap(h => h.contents)
+      .map(c => typeof c === 'string' ? c : c.value)
+      .find(text => text.includes('![Image preview]'));
+  }
+
+  test('real image hover, toggle and refresh are read only', async () => {
+    assert.match((await preview()) ?? '', /sample2\.png\|width=187,height=280/);
+    try {
+      await execute(command);
+      assert.equal(await preview(), undefined);
+    } finally {
+      await execute(command);
+    }
+    await execute('commentImageViewer.refresh');
+    await settle();
+    assert.ok(await preview());
+    assert.equal(editor.document.getText(), original);
+    assert.equal(editor.document.isDirty, false);
+  });
+
+  test('typing twice below preview keeps both cursors and undo restores the source', async () => {
+    editor.selections = [new vscode.Selection(1, 6, 1, 6), new vscode.Selection(2, 6, 2, 6)];
+    await execute('type', { text: 'x' });
+    await settle();
+    assert.equal(editor.selections.length, 2);
+    await execute('type', { text: 'y' });
+    await settle();
+    assert.equal(editor.document.lineAt(1).text, 'const xyvalue = "try editing this line";');
+    assert.equal(editor.document.lineAt(2).text, 'const xysecond = "test";');
+    await execute('undo');
+    if (editor.document.getText() !== original) { await execute('undo'); }
+    await settle();
+    assert.equal(editor.document.getText(), original);
+  });
+
+  test('Enter and insertion in the middle of a line keep normal offsets', async () => {
+    editor.selection = new vscode.Selection(1, 6, 1, 6);
+    await execute('type', { text: '\n' });
+    await settle();
+    assert.equal(editor.selection.active.line, 2);
+    assert.equal(editor.document.lineAt(2).text.trimStart(), 'value = "try editing this line";');
+    const target = editor.document.lineAt(2).text.indexOf('value') + 2;
+    editor.selection = new vscode.Selection(2, target, 2, target);
+    await execute('type', { text: 'Z' });
+    await settle();
+    assert.match(editor.document.lineAt(2).text, /vaZlue/);
+    assert.equal(editor.selection.active.character, target + 1);
+  });
+
+  test('moving an image directive and deleting it leaves no stale hover', async () => {
+    assert.ok(await preview());
+    await editor.edit(edit => edit.delete(editor.document.lineAt(0).rangeIncludingLineBreak));
+    await settle();
+    assert.equal(await preview(), undefined);
+    await execute('undo');
+    await settle();
+    assert.ok(await preview());
+  });
 });

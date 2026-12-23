@@ -1,76 +1,169 @@
+import * as path from 'node:path';
 import * as vscode from 'vscode';
-import * as path from 'path';
+import { languages, parseDirective, previewSize } from './directives';
+import { ImageInfo, ImageResult, inspectImage } from './images';
+import { registerInsertProviders } from './insert';
 
-export function activate(context: vscode.ExtensionContext) {
-  console.log('🔥 Comment Image Viewer Activated');
-  const imageDecorationType = vscode.window.createTextEditorDecorationType({});
+const section = 'commentImageViewer';
+const maxThreads = 16;
+const delay = 160;
+const config = (doc: vscode.TextDocument) => vscode.workspace.getConfiguration(section, doc.uri);
 
-  function updateDecorations(editor: vscode.TextEditor) {
-    if (!editor) return;
+function supported(doc: vscode.TextDocument) {
+  return vscode.workspace.isTrusted && doc.uri.scheme === 'file' && !doc.uri.authority &&
+    languages.includes(doc.languageId);
+}
 
-    const text = editor.document.getText();
-    const lines = text.split('\n');
-    const decorations: vscode.DecorationOptions[] = [];
+function inspect(doc: vscode.TextDocument, reference: string) {
+  const root = vscode.workspace.getWorkspaceFolder(doc.uri)?.uri.fsPath ?? path.dirname(doc.uri.fsPath);
+  return inspectImage(root, doc.uri.fsPath, reference);
+}
 
-    const regex = /^\/\/\s*@img\s+(.+?)\s+(\d{1,3})%$/;
+function markdown(doc: vscode.TextDocument, image: ImageInfo, scale: number) {
+  const limit = config(doc).get<number>('maxWidth', 420);
+  const { width, height } = previewSize(image.width, image.height, scale, limit);
+  const url = vscode.Uri.file(image.filename).toString().replace(/\(/g, '%28').replace(/\)/g, '%29');
+  return new vscode.MarkdownString(`![Image preview](${url}|width=${width},height=${height})`);
+}
 
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      const match = line.match(regex);
-      if (!match) continue;
+type Entry = { thread: vscode.CommentThread; key: string; modified: number };
 
-      const [_, relPath, scaleStr] = match;
-      const scale = parseInt(scaleStr);
-      if (isNaN(scale) || scale < 1 || scale > 100) continue;
+class Previews implements vscode.Disposable {
+  private entries: Entry[] = [];
+  private timer?: NodeJS.Timeout;
+  private revision = 0;
+  private cache = new Map<string, Promise<ImageResult>>();
 
-      const imagePath = path.resolve(path.dirname(editor.document.uri.fsPath), relPath);
+  constructor(private doc: vscode.TextDocument, private controller: vscode.CommentController) {}
 
-      const decoration: vscode.DecorationOptions = {
-        range: new vscode.Range(i + 1, 0, i + 1, 0), // 이미지 아래 줄에 표시
-        renderOptions: {
-          after: {
-            contentIconPath: vscode.Uri.file(imagePath),
-            margin: '0',
-            textDecoration: `
-              ;display:block;
-              transform: scale(${scale / 100});
-              transform-origin: top left;
-            `
-          }
-        }
-      };
-
-      decorations.push(decoration);
-    }
-
-    editor.setDecorations(imageDecorationType, decorations);
+  dispose() {
+    ++this.revision;
+    clearTimeout(this.timer);
+    this.cache.clear();
+    for (const { thread } of this.entries) { thread.dispose(); }
+    this.entries = [];
   }
 
-  function triggerUpdateDecorations(editor: vscode.TextEditor) {
-    if (editor && editor.document.languageId === 'javascript') {
-      updateDecorations(editor);
-    }
+  schedule(reset = false) {
+    clearTimeout(this.timer);
+    if (reset) { this.cache.clear(); }
+    const revision = ++this.revision;
+    this.timer = setTimeout(() => {
+      this.update(revision).catch(err => console.error('Comment Image Viewer refresh failed', err));
+    }, delay);
   }
 
-  vscode.window.onDidChangeActiveTextEditor(
-    editor => triggerUpdateDecorations(editor!),
-    null,
-    context.subscriptions
-  );
-
-  vscode.workspace.onDidChangeTextDocument(
-    event => {
-      const editor = vscode.window.activeTextEditor;
-      if (!editor || event.document !== editor.document) return;
-      updateDecorations(editor);
-    },
-    null,
-    context.subscriptions
-  );
-
-  if (vscode.window.activeTextEditor) {
-    triggerUpdateDecorations(vscode.window.activeTextEditor);
+  private async update(revision: number) {
+    const doc = this.doc;
+    if (doc.isClosed || !supported(doc)) { return; }
+    const pending = [];
+    const cache = new Map<string, Promise<ImageResult>>();
+    if (doc.lineCount <= 50000 && doc.offsetAt(doc.lineAt(doc.lineCount - 1).range.end) <= 2000000) {
+      const lines = doc.getText().split(/\r\n|\n|\r/);
+      for (let i = 0; i < lines.length && pending.length < maxThreads; i++) {
+        const directive = parseDirective(lines[i], doc.languageId);
+        if (!directive) { continue; }
+        const { reference, scale } = directive;
+        const range = doc.lineAt(i).range;
+        const lookup = cache.get(reference) ?? this.cache.get(reference) ?? inspect(doc, reference);
+        cache.set(reference, lookup);
+        pending.push(lookup.then(image => ({ reference, scale, range, image })));
+      }
+    }
+    const rows = await Promise.all(pending);
+    if (doc.isClosed || this.revision !== revision) { return; }
+    this.cache = cache;
+    const remaining = new Set(this.entries);
+    const next: Entry[] = [];
+    for (const { reference, scale, range, image } of rows) {
+      if ('error' in image) { continue; }
+      const body = markdown(doc, image, scale);
+      const key = body.value;
+      const previous = this.entries.find(e => remaining.has(e) && e.key === key && e.modified === image.modified);
+      if (previous) {
+        if (!previous.thread.range?.isEqual(range)) { previous.thread.range = range; }
+        remaining.delete(previous);
+        next.push(previous);
+      } else {
+        const thread = this.controller.createCommentThread(doc.uri, range, [{
+          body, mode: vscode.CommentMode.Preview, author: { name: path.basename(reference) }
+        }]);
+        thread.canReply = false;
+        thread.label = 'Image preview';
+        thread.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded;
+        next.push({ thread, key, modified: image.modified });
+      }
+    }
+    for (const item of remaining) { item.thread.dispose(); }
+    this.entries = next;
   }
 }
 
-export function deactivate() {}
+export function activate(context: vscode.ExtensionContext) {
+  let enabled = true;
+  const controller = vscode.comments.createCommentController(section, 'Comment Image Viewer');
+  const sessions = new Map<vscode.TextDocument, Previews>();
+  const selector = languages.map(language => ({ language, scheme: 'file' }));
+  const active = (doc: vscode.TextDocument) => enabled && supported(doc) && config(doc).get('mode') !== 'off';
+
+  function sync(reset = false) {
+    const visible = new Set(vscode.window.visibleTextEditors.map(e => e.document)
+      .filter(doc => active(doc) && config(doc).get('mode', 'inline') === 'inline'));
+    for (const [doc, session] of sessions) {
+      if (!visible.has(doc)) {
+        session.dispose();
+        sessions.delete(doc);
+      }
+    }
+    for (const doc of visible) {
+      let session = sessions.get(doc);
+      if (!session) {
+        session = new Previews(doc, controller);
+        sessions.set(doc, session);
+        session.schedule();
+      } else if (reset) { session.schedule(true); }
+    }
+  }
+
+  const watcher = vscode.workspace.createFileSystemWatcher('**/*.{[pP][nN][gG],[jJ][pP][gG],[jJ][pP][eE][gG],[gG][iI][fF],[wW][eE][bB][pP]}');
+  const reload = () => sync(true);
+  context.subscriptions.push(
+    { dispose() { for (const session of sessions.values()) { session.dispose(); } sessions.clear(); } },
+    controller, watcher, watcher.onDidCreate(reload), watcher.onDidChange(reload), watcher.onDidDelete(reload),
+    vscode.workspace.onDidGrantWorkspaceTrust(reload),
+    vscode.workspace.onDidChangeWorkspaceFolders(reload),
+    vscode.workspace.onDidChangeConfiguration(e => { if (e.affectsConfiguration(section)) { reload(); } }),
+    vscode.window.onDidChangeVisibleTextEditors(() => sync()),
+    vscode.workspace.onDidChangeTextDocument(e => {
+      if (e.contentChanges.length > 0) { sessions.get(e.document)?.schedule(); }
+    }),
+    vscode.workspace.onDidCloseTextDocument(doc => {
+      sessions.get(doc)?.dispose();
+      sessions.delete(doc);
+    }),
+    vscode.commands.registerCommand(section + '.toggle', () => { enabled = !enabled; sync(); }),
+    vscode.commands.registerCommand(section + '.refresh', reload),
+    vscode.commands.registerTextEditorCommand(section + '.open', async editor => {
+      const doc = editor.document;
+      const directive = supported(doc) && parseDirective(doc.lineAt(editor.selection.active.line).text, doc.languageId);
+      if (!directive) { void vscode.window.showInformationMessage('Place the cursor on a local image comment.'); return; }
+      const image = await inspect(doc, directive.reference);
+      if ('error' in image) { void vscode.window.showWarningMessage(image.error); return; }
+      await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(image.filename), vscode.ViewColumn.Beside);
+    }),
+    vscode.languages.registerHoverProvider(selector, {
+      async provideHover(doc, position, token) {
+        if (!active(doc)) { return; }
+        const line = doc.lineAt(position.line);
+        const directive = parseDirective(line.text, doc.languageId);
+        if (!directive) { return; }
+        const version = doc.version;
+        const image = await inspect(doc, directive.reference);
+        if (doc.version !== version || token.isCancellationRequested || !active(doc)) { return; }
+        return new vscode.Hover('error' in image ? image.error : markdown(doc, image, 100), line.range);
+      }
+    })
+  );
+  registerInsertProviders(context);
+  sync();
+}

@@ -1,8 +1,8 @@
 {
   "name": "comment-image-viewer",
-  "displayName": "comment-image-viewer",
-  "description": "Render images in Javascript comments using @img path %size",
-  "version": "0.0.1",
+  "displayName": "Comment Image Viewer",
+  "description": "Keep local diagrams and screenshots visible beside code with collapsible image comments, hover previews, paste and drop.",
+  "version": "0.1.0",
   "publisher": "Strangekim",
   "engines": {
     "vscode": "^1.99.0"
@@ -11,17 +11,56 @@
     "Other"
   ],
   "activationEvents": [
-    "onLanguage:javascript",
     "onStartupFinished"
   ],
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
       {
-        "command": "comment-image-viewer.helloWorld",
-        "title": "Hello World"
+        "command": "commentImageViewer.toggle",
+        "title": "Toggle Image Previews",
+        "category": "Comment Image Viewer"
+      },
+      {
+        "command": "commentImageViewer.open",
+        "title": "Open Image to the Side",
+        "category": "Comment Image Viewer"
+      },
+      {
+        "command": "commentImageViewer.refresh",
+        "title": "Refresh Image Previews",
+        "category": "Comment Image Viewer"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Comment Image Viewer",
+      "properties": {
+        "commentImageViewer.mode": {
+          "type": "string",
+          "enum": [
+            "inline",
+            "hover",
+            "off"
+          ],
+          "default": "inline",
+          "scope": "resource",
+          "enumDescriptions": [
+            "Show collapsible native comment threads and hover previews.",
+            "Preview on hover without adding comment threads.",
+            "Hide previews."
+          ],
+          "description": "Select how to show local image comments."
+        },
+        "commentImageViewer.maxWidth": {
+          "type": "integer",
+          "default": 420,
+          "minimum": 48,
+          "maximum": 1200,
+          "scope": "resource",
+          "description": "Maximum preview width in pixels. Height is limited to 280 pixels."
+        }
+      }
+    }
   },
   "author": {
     "name": "Strangekim",
@@ -42,10 +81,12 @@
     "package": "npm run check-types && npm run lint && node esbuild.js --production",
     "compile-tests": "tsc -p . --outDir out",
     "watch-tests": "tsc -p . -w --outDir out",
-    "pretest": "npm run compile-tests && npm run compile && npm run lint",
+    "pretest": "npm run compile-tests && npm run compile",
     "check-types": "tsc --noEmit",
     "lint": "eslint src",
-    "test": "vscode-test"
+    "test": "vscode-test",
+    "test:unit": "npm run compile-tests && node --test test/*.test.cjs",
+    "vsix": "npm exec --yes --package=@vscode/vsce@4.1.1 -- vsce package --no-dependencies --out comment-image-viewer.vsix"
   },
   "devDependencies": {
     "@types/image-size": "^0.7.0",
@@ -63,5 +104,20 @@
   },
   "dependencies": {
     "image-size": "^2.0.2"
+  },
+  "keywords": [
+    "image",
+    "inline",
+    "comments",
+    "diagram",
+    "preview"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
   }
 }
