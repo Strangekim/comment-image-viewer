@@ -67,6 +67,16 @@ async function run() {
   await frame('14-shown', 900);
   assert.equal(editor.document.getText(), source);
   assert.equal(editor.document.isDirty, false);
+
+  const config = vscode.workspace.getConfiguration('commentImageViewer', editor.document.uri);
+  await config.update('mode', 'hover', vscode.ConfigurationTarget.Workspace);
+  select(0, 12);
+  await frame('15-compact', 800);
+  await command('editor.action.showHover');
+  await frame('16-hover', 1100);
+  await command('editor.action.hideHover');
+  await command('commentImageViewer.open');
+  await frame('17-side', 2500);
 }
 
 module.exports = { run };
