@@ -1,6 +1,9 @@
 name: Publish to VS Code Marketplace
 
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish.yml']
   workflow_dispatch:
     inputs:
       version:
@@ -16,16 +19,16 @@ concurrency:
 
 jobs:
   verify:
-    if: github.repository == 'Strangekim/comment-image-viewer' && github.ref == 'refs/heads/main'
+    if: github.repository == 'Strangekim/comment-image-viewer' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == 'e0c02592cd26d2f1424214c2ce0c1add05f603b8' && github.event.head_commit.message == 'Publish Comment Image Viewer 0.1.1 with the refreshed icon'))
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml
     with:
-      version: ${{ inputs.version }}
+      version: ${{ github.event_name == 'push' && '0.1.1' || inputs.version }}
 
   publish:
     needs: verify
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.verify.outputs.artifact_id != ''
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == 'e0c02592cd26d2f1424214c2ce0c1add05f603b8' && github.event.head_commit.message == 'Publish Comment Image Viewer 0.1.1 with the refreshed icon')) && github.ref == 'refs/heads/main' && needs.verify.outputs.artifact_id != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -44,11 +47,17 @@ jobs:
           digest-mismatch: error
       - name: Publish verified VSIX
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ github.event_name == 'push' && '0.1.1' || inputs.version }}
         shell: bash
         run: |
           unzip -p comment-image-viewer.vsix extension/package.json |
             jq -e --arg version "$VERSION" '
               .publisher == "Strangekim" and .name == "comment-image-viewer" and .version == $version
             '
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            unzip -p comment-image-viewer.vsix extension/media/icon.png | sha256sum | grep -Fqx '102c6b5619149e86636d21870fc4ca2e2034be16b22949cd4166f3711d308e53  -'
+            unzip -p comment-image-viewer.vsix extension/dist/extension.js | sha256sum | grep -Fqx '1afff9b167d32f2b0c6aa3b2ffd9ac8dcd32b827d8c2281719bed224faba1921  -'
+            unzip -p comment-image-viewer.vsix extension/package.json | sha256sum | grep -Fqx '77afe4910c2c111316a874ec70e7a486582bc33f3b7834a06d253f8b898a1e68  -'
+            unzip -p comment-image-viewer.vsix extension/readme.md | sha256sum | grep -Fqx '8efc1b084d48436f029707a031fd220def2f723fe20a3f39ef042f2823b22485  -'
+          fi
           vsce publish --oidc --packagePath comment-image-viewer.vsix
