@@ -6,8 +6,6 @@
 
 ![VS Code에서 캡처한 장바구니 화면을 보며 합계 계산 오류를 고치는 모습](images/preview-ko.gif)
 
-영상은 배포 전인 0.2.0 버전으로 촬영했습니다. 위 설치 링크에서는 현재 마켓플레이스에 배포된 버전을 받을 수 있습니다.
-
 ## 장바구니 예제 따라 하기
 
 1. VS Code 1.99 이상에서 신뢰하는 로컬 폴더를 엽니다.
@@ -35,7 +33,7 @@ const total = price * qty;
 | --- | --- |
 | `commentImageViewer.pasteFolder` | 기본값은 소스 파일 옆의 `.images` 폴더입니다. 다른 하위 폴더를 지정하거나 `.`을 입력해 소스 파일과 같은 위치에 저장할 수 있습니다. |
 | `commentImageViewer.promptForName` | 켜면 영상처럼 붙여 넣을 때 `cart` 등의 이름을 지정할 수 있습니다. 기본값은 꺼짐이며 PNG는 `image.png`, `image-2.png`처럼 저장됩니다. |
-| `commentImageViewer.updateOnRename` | 기본값은 켜짐입니다. VS Code 탐색기에서 같은 작업 폴더 안의 이미지나 상위 폴더를 옮기거나 이름을 바꾸면 주석 경로도 바뀝니다. VS Code 밖에서 바꾼 경로는 갱신되지 않습니다. |
+| `commentImageViewer.updateOnRename` | 기본값은 켜짐입니다. VS Code 탐색기에서 같은 작업 폴더 안의 이미지나 상위 폴더를 옮기거나 이름을 바꾸면 주석 경로도 바뀝니다. 리팩터링 확인 창이 뜨면 **확인(OK)**을 누르세요. VS Code 밖에서 바꾼 경로는 갱신되지 않습니다. |
 
 ## 크기 조절과 이미지 편집
 

@@ -1,12 +1,10 @@
 # Comment Image Viewer
 
-**[Install for VS Code](https://marketplace.visualstudio.com/items?itemName=Strangekim.comment-image-viewer)** · [한국어 사용법](https://github.com/Strangekim/comment-image-viewer/blob/4b28e5253158a337573d5d1fafb5e72055c11e03/docs/ko.md) · [Changelog](https://github.com/Strangekim/comment-image-viewer/blob/4b28e5253158a337573d5d1fafb5e72055c11e03/CHANGELOG.md)
+**[Install for VS Code](https://marketplace.visualstudio.com/items?itemName=Strangekim.comment-image-viewer)** · [한국어 사용법](https://github.com/Strangekim/comment-image-viewer/blob/main/docs/ko.md) · [Changelog](https://github.com/Strangekim/comment-image-viewer/blob/main/CHANGELOG.md)
 
 Keep a screenshot or diagram in view while you edit the code it explains. Write `// @img ./cart.png` on its own line and VS Code makes room for the image. The next line stays editable, even with multiple cursors.
 
 ![Fixing a cart total in VS Code with a screenshot above the calculation](https://raw.githubusercontent.com/Strangekim/comment-image-viewer/4b28e5253158a337573d5d1fafb5e72055c11e03/docs/images/preview.gif)
-
-The demo shows the unreleased 0.2.0 build. The Marketplace link installs the latest published version.
 
 ## Try it in a minute
 
@@ -34,7 +32,7 @@ The fixed calculation returns 48. The screenshot stays as a reference. Collapse 
 Paste and drop require a trusted local workspace folder. Commit referenced images alongside your code.
 
 - **Screenshot names.** Pasted PNGs use `.images/image.png`, `.images/image-2.png` and so on. Enable `commentImageViewer.promptForName` to enter `cart` as in the demo. Set `commentImageViewer.pasteFolder` to a different subfolder or use `.` for the source directory.
-- **Moving images.** Rename or move an image or its parent folder in VS Code Explorer to update matching paths automatically. This works within one workspace folder. External moves do not trigger updates. Set `commentImageViewer.updateOnRename` to `false` to opt out.
+- **Moving images.** Rename or move an image or its parent folder in VS Code Explorer to update matching paths in the same workspace folder. If VS Code asks to apply refactoring changes, choose **OK** to update the comments. External moves do not trigger updates. Set `commentImageViewer.updateOnRename` to `false` to opt out.
 
 ## Resize and annotate
 
