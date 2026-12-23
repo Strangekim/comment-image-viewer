@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { MAX_BYTES } = require('../out/directives.js');
-const { withScale, copyName, readAnnotation } = require('../out/edits.js');
+const { withScale, copyName, annotationReference, readAnnotation } = require('../out/edits.js');
 
 test('resizing replaces just the scale in native, quoted and Markdown references', () => {
   assert.equal(withScale('   // @img "./cart.png"   90%  ', 'javascript', 50),
@@ -37,6 +37,24 @@ test('marked copies preserve the original and avoid collisions across extensions
   assert.equal(await copyName(file('x'.repeat(221) + '.png')), file('image-marked.png'));
   assert.equal(await fs.readFile(file('cart.jpg'), 'utf8'), 'original');
   assert.equal((await fs.readdir(dir)).length, 3);
+});
+
+test('marked paths stay relative to the open workspace across directory aliases', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'civ-alias-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const actual = path.join(dir, 'shop');
+  const root = path.join(dir, 'alias');
+  await fs.mkdir(path.join(actual, '고객 화면'), { recursive: true });
+  await fs.symlink(actual, root, process.platform === 'win32' ? 'junction' : 'dir');
+  const image = path.join(root, '고객 화면', 'cart.png');
+  await fs.writeFile(image, 'original');
+  const target = await copyName(await fs.realpath(image));
+  const source = path.join(root, 'cart.js');
+  assert.equal(await annotationReference(root, source, target), './고객 화면/cart-marked.png');
+  assert.equal(await annotationReference(root, path.join(root, 'src', 'cart.js'), target),
+    '../고객 화면/cart-marked.png');
+  assert.equal(await annotationReference(root, source, path.join(await fs.realpath(dir), 'other.png')), undefined);
+  assert.equal(await annotationReference(root, path.join(dir, 'other.js'), target), undefined);
 });
 
 test('annotation data must be a bounded, complete PNG with the original pixel dimensions', () => {
