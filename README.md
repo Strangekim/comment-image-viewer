@@ -1,17 +1,17 @@
 # Comment Image Viewer
 
-**[Install for VS Code](https://marketplace.visualstudio.com/items?itemName=Strangekim.comment-image-viewer)** · [한국어 사용법](https://github.com/Strangekim/comment-image-viewer/blob/main/docs/ko.md) · [Changelog](https://github.com/Strangekim/comment-image-viewer/blob/main/CHANGELOG.md)
+**[Install for VS Code](https://marketplace.visualstudio.com/items?itemName=Strangekim.comment-image-viewer)** · [한국어 사용법](https://github.com/Strangekim/comment-image-viewer/blob/4b28e5253158a337573d5d1fafb5e72055c11e03/docs/ko.md) · [Changelog](https://github.com/Strangekim/comment-image-viewer/blob/4b28e5253158a337573d5d1fafb5e72055c11e03/CHANGELOG.md)
 
 Keep a screenshot or diagram in view while you edit the code it explains. Write `// @img ./cart.png` on its own line and VS Code makes room for the image. The next line stays editable, even with multiple cursors.
 
-![Fixing a cart total in VS Code with a screenshot above the calculation](docs/images/preview.gif)
+![Fixing a cart total in VS Code with a screenshot above the calculation](https://raw.githubusercontent.com/Strangekim/comment-image-viewer/4b28e5253158a337573d5d1fafb5e72055c11e03/docs/images/preview.gif)
 
 The demo shows the unreleased 0.2.0 build. The Marketplace link installs the latest published version.
 
 ## Try it in a minute
 
 1. Open a trusted local folder in VS Code 1.99 or later.
-2. Download [cart.png](docs/images/cart.png) and create `cart.js` in the same folder.
+2. Download [cart.png](https://raw.githubusercontent.com/Strangekim/comment-image-viewer/4b28e5253158a337573d5d1fafb5e72055c11e03/docs/images/cart.png) and create `cart.js` in the same folder.
 3. Paste this into `cart.js`. The screenshot shows a bug. Two bags at `$24` each should cost `$48`, but the cart displays `$24`.
 
 ```js
@@ -110,4 +110,4 @@ Use your language's comment style. Markdown image links also work inside comment
 
 **Image missing?** Hover over the comment to check the path or file type. For inline previews, enable editor commenting in VS Code and set the extension mode to `inline`.
 
-[Report a problem](https://github.com/Strangekim/comment-image-viewer/issues) · [Source and development](https://github.com/Strangekim/comment-image-viewer/blob/main/docs/development.md) · [MIT license](https://github.com/Strangekim/comment-image-viewer/blob/main/LICENSE)
+[Report a problem](https://github.com/Strangekim/comment-image-viewer/issues) · [Source and development](https://github.com/Strangekim/comment-image-viewer/blob/4b28e5253158a337573d5d1fafb5e72055c11e03/docs/development.md) · [MIT license](https://github.com/Strangekim/comment-image-viewer/blob/4b28e5253158a337573d5d1fafb5e72055c11e03/LICENSE)
