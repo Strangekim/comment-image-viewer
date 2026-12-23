@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { languages, parseDirective, previewSize } from './directives';
+import { languages, parseDirective, previewSize, resolveLocalPath } from './directives';
 import { ImageInfo, ImageResult, inspectImage } from './images';
 import { registerInsertProviders } from './insert';
 
@@ -33,6 +33,7 @@ class Previews implements vscode.Disposable {
   private timer?: NodeJS.Timeout;
   private revision = 0;
   private cache = new Map<string, Promise<ImageResult>>();
+  private referencedLines = new Set<number>();
 
   constructor(private doc: vscode.TextDocument, private controller: vscode.CommentController) {}
 
@@ -42,6 +43,28 @@ class Previews implements vscode.Disposable {
     this.cache.clear();
     for (const { thread } of this.entries) { thread.dispose(); }
     this.entries = [];
+  }
+
+  edited(changes: readonly vscode.TextDocumentContentChangeEvent[]) {
+    if (changes.some(change => {
+      if (!change.range.isSingleLine || /[\r\n]/.test(change.text)) { return true; }
+      const line = change.range.start.line;
+      if (line >= this.doc.lineCount || this.referencedLines.has(line)) { return true; }
+      const text = this.doc.lineAt(line).text;
+      return text.includes('@img') || text.includes('![');
+    })) { this.schedule(); }
+  }
+
+  imageChanged(uri: vscode.Uri) {
+    let refresh = false;
+    for (const reference of this.cache.keys()) {
+      const resolved = resolveLocalPath(this.doc.uri.fsPath, reference);
+      if (resolved && !path.relative(resolved, uri.fsPath)) {
+        this.cache.delete(reference);
+        refresh = true;
+      }
+    }
+    if (refresh) { this.schedule(); }
   }
 
   schedule(reset = false) {
@@ -57,12 +80,14 @@ class Previews implements vscode.Disposable {
     const doc = this.doc;
     if (doc.isClosed || !supported(doc)) { return; }
     const pending = [];
+    this.referencedLines.clear();
     const cache = new Map<string, Promise<ImageResult>>();
     if (doc.lineCount <= 50000 && doc.offsetAt(doc.lineAt(doc.lineCount - 1).range.end) <= 2000000) {
       const lines = doc.getText().split(/\r\n|\n|\r/);
       for (let i = 0; i < lines.length && pending.length < maxThreads; i++) {
         const directive = parseDirective(lines[i], doc.languageId);
         if (!directive) { continue; }
+        this.referencedLines.add(i);
         const { reference, scale } = directive;
         const range = doc.lineAt(i).range;
         const lookup = cache.get(reference) ?? this.cache.get(reference) ?? inspect(doc, reference);
@@ -70,9 +95,9 @@ class Previews implements vscode.Disposable {
         pending.push(lookup.then(image => ({ reference, scale, range, image })));
       }
     }
+    this.cache = cache;
     const rows = await Promise.all(pending);
     if (doc.isClosed || this.revision !== revision) { return; }
-    this.cache = cache;
     const remaining = new Set(this.entries);
     const next: Entry[] = [];
     for (const { reference, scale, range, image } of rows) {
@@ -127,15 +152,18 @@ export function activate(context: vscode.ExtensionContext) {
 
   const watcher = vscode.workspace.createFileSystemWatcher('**/*.{[pP][nN][gG],[jJ][pP][gG],[jJ][pP][eE][gG],[gG][iI][fF],[wW][eE][bB][pP]}');
   const reload = () => sync(true);
+  const imageChanged = (uri: vscode.Uri) => {
+    for (const session of sessions.values()) { session.imageChanged(uri); }
+  };
   context.subscriptions.push(
     { dispose() { for (const session of sessions.values()) { session.dispose(); } sessions.clear(); } },
-    controller, watcher, watcher.onDidCreate(reload), watcher.onDidChange(reload), watcher.onDidDelete(reload),
+    controller, watcher, watcher.onDidCreate(imageChanged), watcher.onDidChange(imageChanged), watcher.onDidDelete(imageChanged),
     vscode.workspace.onDidGrantWorkspaceTrust(reload),
     vscode.workspace.onDidChangeWorkspaceFolders(reload),
     vscode.workspace.onDidChangeConfiguration(e => { if (e.affectsConfiguration(section)) { reload(); } }),
     vscode.window.onDidChangeVisibleTextEditors(() => sync()),
     vscode.workspace.onDidChangeTextDocument(e => {
-      if (e.contentChanges.length > 0) { sessions.get(e.document)?.schedule(); }
+      if (e.contentChanges.length > 0) { sessions.get(e.document)?.edited(e.contentChanges); }
     }),
     vscode.workspace.onDidCloseTextDocument(doc => {
       sessions.get(doc)?.dispose();
@@ -143,7 +171,9 @@ export function activate(context: vscode.ExtensionContext) {
     }),
     vscode.commands.registerCommand(section + '.toggle', () => { enabled = !enabled; sync(); }),
     vscode.commands.registerCommand(section + '.refresh', reload),
-    vscode.commands.registerTextEditorCommand(section + '.open', async editor => {
+    vscode.commands.registerCommand(section + '.open', async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) { return; }
       const doc = editor.document;
       const directive = supported(doc) && parseDirective(doc.lineAt(editor.selection.active.line).text, doc.languageId);
       if (!directive) { void vscode.window.showInformationMessage('Place the cursor on a local image comment.'); return; }

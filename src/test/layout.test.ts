@@ -8,9 +8,7 @@ const marker = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAFAAAAAoCAIAAADmAupWAAAAS0lE
 
 // The dedicated CI display uses XWD headers in network order and BGRX pixels.
 async function layout(dir: string) {
-  const screen = (await fs.readdir(dir)).find(name => name === 'Xvfb_screen0');
-  assert.ok(screen, 'The Xvfb framebuffer is missing');
-  const frame = await fs.readFile(path.join(dir, screen));
+  const frame = await fs.readFile(path.join(dir, 'Xvfb_screen0'));
   const field = (i: number) => frame.readUInt32BE(i * 4);
   assert.equal(field(11), 32);
   const pixels = field(0) + field(19) * 12;
@@ -62,13 +60,6 @@ suite('Editor layout on an isolated Xvfb display', () => {
             return result;
           }
         }
-        const frame = await fs.readFile(path.join(directory, 'Xvfb_screen0'));
-        const counts = new Map<string, number>();
-        for (let i = 0; i < frame.length - 3; i += 16) {
-          const pixel = frame.toString('hex', i, i + 4);
-          counts.set(pixel, (counts.get(pixel) ?? 0) + 1);
-        }
-        console.log('Frame palette', [...counts].sort((a,b) => b[1]-a[1]).slice(0, 18));
         throw new Error(`Expected preview visible = ${show}, observed bands ${JSON.stringify(result)}`);
       };
       const visible = await waitFor(true);

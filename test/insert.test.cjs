@@ -7,7 +7,7 @@ const { fileURLToPath, pathToFileURL } = require('node:url');
 const { registerInsertProviders } = require('../out/insert.js');
 const { formatDirective, MAX_BYTES } = require('../out/directives.js');
 
-const png = Buffer.from('89504e470d0a1a0a', 'hex');
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAFAAAAAoCAIAAADmAupWAAAAS0lEQVR4nO3PAQkAIBDAQGtYzf5gDWMI+4MF2K27z6jW9wNgYGBgYGDgMQHXA64HXA+4HnA94HrA9YDrAdcDrgdcD7gecD3gesD1HlEH5fGPoylSAAAAAElFTkSuQmCC', 'base64');
 const uri = fsPath => ({ scheme: 'file', fsPath });
 const image = (bytes = png) => ({ asFile: () => ({ name: '../untrusted.png', data: async () => bytes }) });
 const string = value => ({ asString: async () => value, asFile: () => undefined });
@@ -106,4 +106,21 @@ test('ignores stale clipboard reads and a workspace link that resolves outside t
   fs.writeFileSync(path.join(outside, 'target.png'), png);
   fs.symlinkSync(outside, path.join(root, 'linked'), 'junction');
   assert.equal(await drop(pathToFileURL(path.join(root, 'linked', 'target.png')).href), undefined);
+});
+
+test('paste and drop both require a supported raster signature and safe dimensions', async t => {
+  const { root, paste, drop } = setup(t);
+  const local = path.join(root, 'disguised.png');
+  const tooLarge = Buffer.from(png);
+  tooLarge.writeUInt32BE(1_000_000, 16);
+  const zeroHeight = Buffer.from(png);
+  zeroHeight.writeUInt32BE(0, 20);
+  const invalidHeader = Buffer.from(png);
+  invalidHeader[0] = 0;
+  for (const bytes of [png.subarray(0, 8), png.subarray(0, 24), Buffer.from('GIF89a'), Buffer.from('RIFF0000WEBP'),
+    Buffer.from('ffd8ff', 'hex'), Buffer.from('not an image'), tooLarge, zeroHeight, invalidHeader]) {
+    fs.writeFileSync(local, bytes);
+    assert.equal(await drop(pathToFileURL(local).href), undefined);
+    assert.equal(await paste(new Map([['image/png', image(bytes)]])), undefined);
+  }
 });

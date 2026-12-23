@@ -75,9 +75,42 @@ suite('Comment Image Viewer in VS Code', () => {
     await settle();
     assert.match(editor.document.lineAt(2).text, /vaZlue/);
     assert.equal(editor.selection.active.character, target + 1);
+    await execute('cursorLeft');
+    await settle();
+    assert.equal(editor.selection.active.character, target);
+    await execute('cursorRight');
+    await settle();
+    assert.equal(editor.selection.active.character, target + 1);
   });
 
-  test('moving an image directive and deleting it leaves no stale hover', async () => {
+  test('a selection across code survives refresh and the next replacement', async () => {
+    const selection = new vscode.Selection(1, 11, 1, 6);
+    editor.selection = selection;
+    await execute('commentImageViewer.refresh');
+    await settle();
+    assert.ok(editor.selection.isReversed && editor.selection.isEqual(selection));
+    await execute('type', { text: 'other' });
+    await settle();
+    assert.equal(editor.document.lineAt(1).text, 'const other = "try editing this line";');
+  });
+
+  test('last-line directive and missing image do not add lines or modify text', async () => {
+    const range = new vscode.Range(new vscode.Position(0, 0), editor.document.positionAt(original.length));
+    const text = '  // ![diagram](./sample2.png)';
+    await editor.edit(edit => edit.replace(range, text));
+    await settle();
+    assert.ok(await preview());
+    assert.equal(editor.document.getText(), text);
+    await editor.edit(edit => edit.replace(editor.document.lineAt(0).range, '// @img missing.png 50%'));
+    await settle();
+    const hovers = await execute<vscode.Hover[]>('vscode.executeHoverProvider',
+      editor.document.uri, new vscode.Position(0, 5));
+    assert.ok(hovers.flatMap(h => h.contents).some(c =>
+      (typeof c === 'string' ? c : c.value).includes('Image not found')));
+    assert.equal(editor.document.lineCount, 1);
+  });
+
+  test('deleting an image directive leaves no stale hover', async () => {
     assert.ok(await preview());
     await editor.edit(edit => edit.delete(editor.document.lineAt(0).rangeIncludingLineBreak));
     await settle();

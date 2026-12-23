@@ -1,20 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { realpath, stat } from 'node:fs/promises';
+import { realpath } from 'node:fs/promises';
 import * as path from 'node:path';
 import type * as vs from 'vscode';
-import { formatDirective, isImagePath, languages, MAX_BYTES, resolveLocalPath, within } from './directives';
+import { formatDirective, isImagePath, languages, resolveLocalPath, within } from './directives';
+import { inspectImage, inspectRaster } from './images';
 
 type VSCode = typeof vs;
 type Insertion = { text: string; fileEdit?: vs.WorkspaceEdit };
 const imageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
-
-function imageSuffix(bytes: Uint8Array): string | undefined {
-  const head = Buffer.from(bytes.subarray(0, 12));
-  if (head.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) { return 'png'; }
-  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) { return 'jpg'; }
-  if (/^GIF8[79]a/.test(head.toString('latin1'))) { return 'gif'; }
-  if (/^RIFF[\s\S]{4}WEBP/.test(head.toString('latin1'))) { return 'webp'; }
-}
 
 async function droppedUri(api: VSCode, list: vs.DataTransferItem): Promise<vs.Uri | undefined> {
   const entries = (await list.asString()).split(/\r?\n/).filter(line => line && !line.startsWith('#'));
@@ -32,31 +25,28 @@ async function insertion(api: VSCode, doc: vs.TextDocument, position: vs.Positio
 
   try {
     const folder = path.dirname(doc.uri.fsPath);
-    const workspaceRoot = await realpath(root.fsPath);
-    if (!within(workspaceRoot, await realpath(folder))) { return; }
-
     const files = Array.from(data, ([, item]) => item.asFile()).filter((f): f is vs.DataTransferFile => !!f);
     if (files.length > 1) { return; }
     const file = files[0];
     const list = data.get('text/uri-list');
     const uri = list ? await droppedUri(api, list) : file?.uri;
     if (uri) {
-      if (uri.scheme !== 'file' || uri.authority || uri.query || uri.fragment || !isImagePath(uri.fsPath) ||
-        !within(root.fsPath, uri.fsPath) || !within(workspaceRoot, await realpath(uri.fsPath))) { return; }
+      if (uri.scheme !== 'file' || uri.authority || uri.query || uri.fragment) { return; }
       const reference = path.relative(folder, uri.fsPath).split(path.sep).join('/');
       const resolved = resolveLocalPath(doc.uri.fsPath, reference);
       if (!resolved || path.relative(resolved, uri.fsPath) || /[\r\n\u2028\u2029]|\*\/|-->/.test(reference)) { return; }
-      const info = await stat(uri.fsPath);
-      if (!info.isFile() || !info.size || info.size > MAX_BYTES || token.isCancellationRequested) { return; }
+      const image = await inspectImage(root.fsPath, doc.uri.fsPath, reference);
+      if ('error' in image || token.isCancellationRequested) { return; }
       return { text: formatDirective(doc.languageId, reference) };
     }
 
     if (!file || list || token.isCancellationRequested ||
       (!imageTypes.some(type => data.get(type)) && !isImagePath(file.name))) { return; }
+    if (!within(await realpath(root.fsPath), await realpath(folder))) { return; }
     const bytes = await file.data();
-    const suffix = imageSuffix(bytes);
-    if (!suffix || bytes.length > MAX_BYTES || token.isCancellationRequested) { return; }
-    const name = 'comment-image-' + randomUUID() + '.' + suffix;
+    const image = inspectRaster(bytes);
+    if (!image || token.isCancellationRequested) { return; }
+    const name = 'comment-image-' + randomUUID() + '.' + image.suffix;
     const fileEdit = new api.WorkspaceEdit();
     fileEdit.createFile(api.Uri.file(path.join(folder, name)), { contents: bytes, overwrite: false });
     return { text: formatDirective(doc.languageId, './' + name), fileEdit };

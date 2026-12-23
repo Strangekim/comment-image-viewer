@@ -40,8 +40,9 @@ export function parseDirective(line: string, languageId: string): Directive | un
   if (matched) { body = body.slice(0, matched.index); }
   const native = /^@img\s+(.+)$/.exec(body);
   const markdown = /^!\[[^\]]*\]\((.+)\)$/.exec(body);
-  if (!native && !markdown) { return; }
-  let reference = (native ?? markdown)![1].trim();
+  const match = native ?? markdown;
+  if (!match) { return; }
+  let reference = match[1].trim();
   if (markdown) {
     if (reference.startsWith('<') && reference.endsWith('>')) { reference = reference.slice(1, -1); }
     try { reference = decodeURIComponent(reference); } catch { return; }
