@@ -146,4 +146,5 @@ async function main(){
  console.log('Completed',fs.readFileSync(file,'utf8'));
  assert.ok(fs.readFileSync(file,'utf8').includes('return price * qty;'));
 }
-main().catch(async e=>{console.error('FAILED',e.message,e.stack?.slice(0,450));process.exitCode=1;if(p)await snap('issue').catch(()=>{})}).finally(async()=>{await browser?.close().catch(()=>{});app?.kill()});
+setTimeout(()=>{console.error("Capture timeout",log.at(-1)?.name);process.exit(2)},104000).unref();
+main().catch(async e=>{console.error('FAILED',e.message,e.stack?.slice(0,450));process.exitCode=1;if(p)await snap('issue').catch(()=>{})}).finally(async()=>{if(app)app.kill();process.exit(process.exitCode||0)});
