@@ -37,7 +37,11 @@ jobs:
         run: jq -e --arg version "$VERSION" '.version == $version' package.json
       - run: npm ci
       - run: npm run test:unit
-      - run: xvfb-run -a npm test
+      - name: Test editing and visual layout in VS Code
+        run: |
+          export CIV_XVFB_FRAME_DIR="$(mktemp -d)"
+          trap 'rm -rf "$CIV_XVFB_FRAME_DIR"' EXIT
+          xvfb-run -a -s "-screen 0 1440x1024x24 -nolisten tcp -fbdir $CIV_XVFB_FRAME_DIR" npm test
       - run: npm run vsix
       - name: Verify VSIX identity and bundle
         shell: bash
