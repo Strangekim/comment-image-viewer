@@ -42,10 +42,12 @@ jobs:
           export CIV_XVFB_FRAME_DIR="$(mktemp -d)"
           trap 'rm -rf "$CIV_XVFB_FRAME_DIR"' EXIT
           xvfb-run -a -s "-screen 0 1440x1024x24 -nolisten tcp -fbdir $CIV_XVFB_FRAME_DIR" npm test
+          sha256sum dist/extension.js > "$RUNNER_TEMP/tested.sha256"
       - run: npm run vsix
       - name: Verify VSIX identity and bundle
         shell: bash
         run: |
+          sha256sum -c "$RUNNER_TEMP/tested.sha256"
           version=$(jq -er .version package.json)
           unzip -p comment-image-viewer.vsix extension/package.json |
             jq -e --arg version "$version" '
