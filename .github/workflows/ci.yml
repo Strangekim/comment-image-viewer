@@ -61,3 +61,18 @@ jobs:
           path: comment-image-viewer.vsix
           if-no-files-found: error
           retention-days: 7
+      - name: Record the packaged extension on a clean VS Code display
+        if: github.event_name == 'push' && github.ref == 'refs/heads/demo/comment-image-viewer-preview'
+        run: |
+          export CIV_DEMO="$(mktemp -d)"
+          unzip -q comment-image-viewer.vsix 'extension/*' -d "$CIV_DEMO"
+          xvfb-run -a -s "-screen 0 1280x960x24 -nolisten tcp -fbdir $CIV_DEMO" node demo/start.cjs
+          mv "$CIV_DEMO/frames" "$RUNNER_TEMP/preview"
+          rm -rf "$CIV_DEMO"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/demo/comment-image-viewer-preview'
+        with:
+          name: editor-frames
+          path: ${{ runner.temp }}/preview/*.xwd
+          if-no-files-found: error
+          retention-days: 1
