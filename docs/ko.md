@@ -1,10 +1,10 @@
 # Comment Image Viewer 한국어 가이드
 
+**[VS Code에 설치하기](https://marketplace.visualstudio.com/items?itemName=Strangekim.comment-image-viewer)** · [English](../README.md)
+
 코드 옆에 설계도나 화면 캡처를 두고 싶을 때 `@img` 주석을 한 줄 추가하세요. VS Code가 주석 아래에 이미지를 표시할 공간을 만들고 그 아래로 코드를 밀어 줍니다. 소스 파일의 줄 수는 그대로 유지됩니다.
 
 ![이미지 주석을 추가하고 바로 아래에서 코드를 수정한 뒤, 크기를 바꾸고 미리보기를 끄고 켜는 모습](images/preview-ko.gif)
-
-[Marketplace에서 설치](https://marketplace.visualstudio.com/items?itemName=Strangekim.comment-image-viewer) · [English](../README.md)
 
 ## 영상과 똑같이 해 보기
 

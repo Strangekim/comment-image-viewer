@@ -1,10 +1,10 @@
 # Comment Image Viewer
 
-Keep a diagram, screenshot or reference image next to the code it explains. Add one `@img` comment and VS Code makes room for the image below it. Type on the very next line, even with multiple cursors.
+**[Install for VS Code](https://marketplace.visualstudio.com/items?itemName=Strangekim.comment-image-viewer)** · [한국어 사용법](https://github.com/Strangekim/comment-image-viewer/blob/main/docs/ko.md) · [Changelog](https://github.com/Strangekim/comment-image-viewer/blob/main/CHANGELOG.md)
+
+Keep a diagram or screenshot in view while you edit the code it explains. Write `// @img ./echo.png` on its own line and VS Code makes room for the image. The next line stays editable, even with multiple cursors.
 
 ![VS Code demo showing an image comment, editing the line below, resizing the preview and toggling it off and on](https://raw.githubusercontent.com/Strangekim/comment-image-viewer/e705fdd627527eeb32ada0972c3722c9b4bf8679/docs/images/preview.gif)
-
-[한국어 사용법](https://github.com/Strangekim/comment-image-viewer/blob/main/docs/ko.md) · [Download the example image](https://raw.githubusercontent.com/Strangekim/comment-image-viewer/e705fdd627527eeb32ada0972c3722c9b4bf8679/docs/images/echo.png) · [Changelog](https://github.com/Strangekim/comment-image-viewer/blob/main/CHANGELOG.md)
 
 ## Try it in a minute
 
