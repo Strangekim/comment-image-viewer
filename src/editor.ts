@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { languages, parseDirective } from './directives';
 import { inspectImage, inspectRaster } from './images';
-import { copyName, readAnnotation, withScale } from './edits';
+import { annotationReference, copyName, readAnnotation, withScale } from './edits';
 import { replaceImageReference } from './rename';
 
 const editCommand = 'commentImageViewer.edit';
@@ -85,9 +85,8 @@ async function openEditor(context: vscode.ExtensionContext, { doc, line }: Sourc
         const data = readAnnotation(message.png, image.width, image.height);
         if (!data) { throw new Error('Could not save this PNG. Use an image under 5 MiB with its original dimensions.'); }
         const target = await copyName(image.filename);
-        let name = path.relative(path.dirname(doc.uri.fsPath), target).split(path.sep).join('/');
-        if (!name.startsWith('../')) { name = './' + name; }
-        changed = replaceImageReference(changed, doc.languageId, name);
+        const name = await annotationReference(root, doc.uri.fsPath, target);
+        changed = name && replaceImageReference(changed, doc.languageId, name);
         if (!changed) { throw new Error('Could not update this image path.'); }
         edit.createFile(vscode.Uri.file(target), { contents: data, overwrite: false });
       }

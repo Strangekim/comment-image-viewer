@@ -1,6 +1,6 @@
-import { readdir } from 'node:fs/promises';
+import { readdir, realpath } from 'node:fs/promises';
 import * as path from 'node:path';
-import { commentBody, MAX_BYTES, parseDirective } from './directives';
+import { commentBody, MAX_BYTES, parseDirective, within } from './directives';
 import { inspectRaster } from './images';
 
 export function withScale(line: string, language: string, scale: number) {
@@ -26,6 +26,14 @@ export async function copyName(filename: string) {
     name = stem + '-marked-' + i + '.png';
   }
   return path.join(dir, name);
+}
+
+export async function annotationReference(root: string, source: string, target: string) {
+  const base = await realpath(root);
+  if (!within(root, source) || !within(base, target)) { return; }
+  const workspacePath = path.join(root, path.relative(base, target));
+  const name = path.relative(path.dirname(source), workspacePath).split(path.sep).join('/');
+  return name.startsWith('../') ? name : './' + name;
 }
 
 export function readAnnotation(input: unknown, width: number, height: number) {

@@ -110,6 +110,19 @@ async function run(){
    console.log('Verified scale',percent,'and preserved original bytes');
    await wait(1200);await preview('Image preview');await snap('06-saved');
   });
+  await check('reopen-saved-comment',async()=>{
+   const saved=fs.readFileSync(uri('cart.js').fsPath,'utf8');
+   const line=saved.split('\r\n')[0];
+   assert.match(line,/^\/\/ @img \.\/고객 화면\/cart-marked\.png (?:6[89]|7[012])%$/);
+   await cmd('workbench.action.closeActiveEditor');
+   const reopened=await open('cart.js');
+   assert.equal(reopened.document.lineAt(0).text,line);
+   const b=await preview('Image preview');
+   const scale=Number(line.match(/(\d+)%$/)[1])/100;
+   assert.ok(Math.abs(b.width-456*scale)<2 && Math.abs(b.height-223*scale)<2,JSON.stringify(b));
+   console.log('Reopened marked preview', b.width,b.height);
+   await snap('08-reopened');
+  });
   await check('Mermaid',async()=>{
    await open('checkout.js');const b=await preview('Mermaid diagram');assert.ok(b.width>200&&b.height>30);
    console.log('Windows Mermaid size',b.width,b.height);await snap('07-Mermaid');

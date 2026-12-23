@@ -1,4 +1,4 @@
-name: Exercise the installed Windows preview
+name: Verify Windows desktop and annotated image paths
 on:
   push:
     branches: [test/windows-visual-comments]
@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   windows:
-    name: Windows UI · installed VSIX
+    name: Windows · verify 0.2.0
     runs-on: windows-latest
     timeout-minutes: 16
     steps:
@@ -20,12 +20,12 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Fetch the exact preview package built at 357a32a
+      - name: Fetch the exact preview package built at c49e3d8
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           github-token: ${{ github.token }}
-          run-id: 51278429475
-          artifact-ids: 17638673469
+          run-id: 51281001695
+          artifact-ids: 17640272031
           merge-multiple: true
           digest-mismatch: error
       - name: Check Windows version and preview digest
@@ -34,8 +34,19 @@ jobs:
           Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, OSArchitecture | Format-List
           $digest = (Get-FileHash comment-image-viewer.vsix -Algorithm SHA256).Hash.ToLowerInvariant()
           Write-Host "VSIX SHA256 $digest"
-          if ($digest -ne '4bcbeb6fdc068203b758fe6511f9f4183aef6d7cb6f42b767d0af11d198a69e0') { throw 'Unexpected VSIX' }
+          if ($digest -ne 'c2a4c14915b18edc95dd147763f7c0a50d0204dadd46dcae5ebf6f8decef424d') { throw 'Unexpected VSIX' }
       - run: npm ci --no-audit --no-fund
+      - name: Validate clean preview installation
+        run: |
+          node test/verify-install.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node -e "require('@vscode/test-electron').runVSCodeCommand(['--version']).then(r=>console.log(r.stdout))"
+      - name: Unit tests on Windows
+        if: ${{ !cancelled() }}
+        run: npm run test:unit
+      - name: VS Code desktop integration tests on Windows
+        if: ${{ !cancelled() }}
+        run: npm test
       - name: Install Playwright driver in the test workspace
         run: npm install --no-save --ignore-scripts --package-lock=false --no-audit --no-fund playwright-core@1.62.1
       - name: Test the production VSIX and Windows clipboard in a disposable VS Code profile
