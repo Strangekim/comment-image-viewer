@@ -68,8 +68,10 @@ async function drag(name,a,b,n){
 async function main(){
  const exe=await downloadAndUnzipVSCode('1.151.1');
  await runVSCodeCommand([...options,'--install-extension',path.resolve('comment-image-viewer.vsix')]);
- app=spawn(exe,[...options,'--force-device-scale-factor=1.5','--skip-welcome','--skip-release-notes','--disable-telemetry','--disable-updates','--disable-gpu','--disable-workspace-trust','--remote-debugging-address=127.0.0.1','--remote-debugging-port=9269',project,'--goto',file+':5:3'],{stdio:'ignore'});
- browser=await until(()=>chromium.connectOverCDP('http://127.0.0.1:9269',{timeout:1100}),'Connect to editor');
+ app=spawn(exe,[...options,'--no-sandbox','--disable-gpu-sandbox','--force-device-scale-factor=1.5','--skip-welcome','--skip-release-notes','--disable-telemetry','--disable-updates','--disable-gpu','--disable-workspace-trust','--remote-debugging-address=127.0.0.1','--remote-debugging-port=9269',project,'--goto',file+':5:3'],{stdio:['ignore','pipe','pipe']});
+ app.stderr.on('data',buf=>{if(/FATAL|ERROR|DevTools listening/.test(String(buf)))console.log(String(buf).split('ws:')[0].slice(0,150))});
+ app.on('exit',code=>console.log('Editor exit',code));
+ browser=await until(()=>chromium.connectOverCDP('http://127.0.0.1:9269',{timeout:1100}),'Connect to editor',23000);
  p=await until(()=>browser.contexts().flatMap(c=>c.pages()).find(q=>q.url().includes('workbench')),'VS Code workbench');
  p.setDefaultTimeout(5500);
  await p.bringToFront();await sleep(4300);
