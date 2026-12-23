@@ -10,9 +10,9 @@ const until=async (fn,why,ms=9000)=>{
 };
 async function run(){
  const ext=v.extensions.getExtension('Strangekim.comment-image-viewer');
- assert.ok(ext);assert.equal(ext.packageJSON.version,'0.2.0');assert.equal(ext.extensionMode,v.ExtensionMode.Production);
+ assert.ok(ext);assert.equal(ext.packageJSON.version,'0.2.0');assert.equal(path.relative(fs.realpathSync.native(path.join(root,'extensions')),fs.realpathSync.native(path.dirname(ext.extensionPath))), '');
  await ext.activate();
- console.log('Windows desktop',v.version,'production mode',ext.packageJSON.version);
+ console.log('Windows desktop',v.version,'installed extension',ext.packageJSON.version);
  assert.ok(v.workspace.isTrusted);
  let browser=await chromium.connectOverCDP('http://127.0.0.1:9247',{timeout:12000});
  const page=await until(()=>browser.contexts().flatMap(c=>c.pages()).find(p=>p.url().includes('workbench')),'Workbench not found');
