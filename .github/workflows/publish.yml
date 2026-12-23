@@ -15,11 +15,11 @@ permissions: {}
 
 concurrency:
   group: marketplace-release
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' && github.event.before == '385f9cb2a798d2cdad01372d7de1d4cebb62904c' }}
 
 jobs:
   verify:
-    if: github.repository == 'Strangekim/comment-image-viewer' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '9a82709cbee0c1f7020777ff5a408589064c8b92' && github.event.head_commit.message == 'Publish Comment Image Viewer 0.1.0 from the verified 8c02e3e build'))
+    if: github.repository == 'Strangekim/comment-image-viewer' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '385f9cb2a798d2cdad01372d7de1d4cebb62904c' && github.event.head_commit.message == 'Publish 0.1.0 with the original relative paths in the Marketplace examples'))
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml
@@ -28,7 +28,7 @@ jobs:
 
   publish:
     needs: verify
-    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '9a82709cbee0c1f7020777ff5a408589064c8b92' && github.event.head_commit.message == 'Publish Comment Image Viewer 0.1.0 from the verified 8c02e3e build')) && github.ref == 'refs/heads/main' && needs.verify.outputs.artifact_id != ''
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '385f9cb2a798d2cdad01372d7de1d4cebb62904c' && github.event.head_commit.message == 'Publish 0.1.0 with the original relative paths in the Marketplace examples')) && github.ref == 'refs/heads/main' && needs.verify.outputs.artifact_id != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -56,7 +56,7 @@ jobs:
             '
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             unzip -p comment-image-viewer.vsix extension/dist/extension.js | sha256sum | grep -Fqx '1afff9b167d32f2b0c6aa3b2ffd9ac8dcd32b827d8c2281719bed224faba1921  -'
-            unzip -p comment-image-viewer.vsix extension/readme.md | sha256sum | grep -Fqx '7c08c64cbe40cb58d43b8082219d682366e7cc5ae9bbec3cb6c12b9ae76c7d18  -'
-            unzip -p comment-image-viewer.vsix extension/package.json | sha256sum | grep -Fqx 'c4097bf7af5a9cc551ff842c4021e2122d2b705e7f0be41406f948e7c81cfa79  -'
+            unzip -p comment-image-viewer.vsix extension/readme.md | sha256sum | grep -Fqx 'c9b95210891aea428d0adb70d9012755e7a4b56ad9581bfd06a2cf0ae7857fc1  -'
+            unzip -p comment-image-viewer.vsix extension/package.json | sha256sum | grep -Fqx '10572786b9f27af3b9464bd8e55a2fb49e8c594bc62c9bcfd6130846f6a41238  -'
           fi
           vsce publish --oidc --packagePath comment-image-viewer.vsix

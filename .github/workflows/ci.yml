@@ -54,6 +54,7 @@ jobs:
               .publisher == "Strangekim" and .name == "comment-image-viewer" and .version == $version
             '
           unzip -p comment-image-viewer.vsix extension/dist/extension.js | cmp - dist/extension.js
+          unzip -p comment-image-viewer.vsix extension/readme.md | cmp - README.md
       - name: Install VSIX in an isolated VS Code profile
         run: xvfb-run -a node test/verify-install.cjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
