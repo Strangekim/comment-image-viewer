@@ -30,7 +30,7 @@ suite('Visual comments in a workspace', () => {
     const tabs = vscode.window.tabGroups.all.flatMap(group => group.tabs).filter(tab =>
       tab.input instanceof vscode.TabInputText && tab.input.uri.fsPath.startsWith(folder + path.sep));
     if (tabs.length) { await vscode.window.tabGroups.close(tabs); }
-    await fs.rm(folder, { recursive: true, force: true });
+    await fs.rm(folder, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
   });
 
   test('Mermaid hover renders a diagram inside a block and reports malformed inline diagrams', async () => {

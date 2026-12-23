@@ -15,11 +15,11 @@ permissions: {}
 
 concurrency:
   group: marketplace-release
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' && github.event.before == '589c43aa62adc2bf4b2c3945997a697c33edef3f' }}
 
 jobs:
   verify:
-    if: github.repository == 'Strangekim/comment-image-viewer' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '96fe6eb08473962fd2cfe0df93656f49113f7914' && github.event.head_commit.message == 'Publish Comment Image Viewer 0.2.0 with screenshot tools and offline diagrams'))
+    if: github.repository == 'Strangekim/comment-image-viewer' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '589c43aa62adc2bf4b2c3945997a697c33edef3f' && github.event.head_commit.message == 'Retry busy Windows test cleanup and publish the same verified 0.2.0 package'))
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml
@@ -28,7 +28,7 @@ jobs:
 
   publish:
     needs: verify
-    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '96fe6eb08473962fd2cfe0df93656f49113f7914' && github.event.head_commit.message == 'Publish Comment Image Viewer 0.2.0 with screenshot tools and offline diagrams')) && github.ref == 'refs/heads/main' && needs.verify.outputs.artifact_id != ''
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '589c43aa62adc2bf4b2c3945997a697c33edef3f' && github.event.head_commit.message == 'Retry busy Windows test cleanup and publish the same verified 0.2.0 package')) && github.ref == 'refs/heads/main' && needs.verify.outputs.artifact_id != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
