@@ -35,6 +35,7 @@ function resize(value) {
   $('size').value = $('percent').value = scale;
   fit = Math.max(1, Math.min($('stage').clientWidth - 62, canvas.width * 480 / canvas.height));
   visibleMax = Math.max(1, Math.min(100, 100 * limit / canvas.width, 28000 / canvas.height));
+  $('stage').style.minHeight = Math.max(260, Math.ceil(fit * canvas.height / canvas.width) + 62) + 'px';
   canvas.style.width = Math.max(1, fit * Math.min(scale / visibleMax, 1)) + 'px';
   const ratio = Math.min(scale / 100, limit / canvas.width, 280 / canvas.height);
   const dims = [canvas.width, canvas.height].map(n => Math.max(1, Math.round(n * ratio)));

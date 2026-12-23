@@ -90,6 +90,21 @@ test('batch moves update dirty buffers and unopened files in one edit, never wri
   assert.equal(fs.readFileSync(py.fsPath, 'utf8').startsWith('# @img ../img/image.png'), true);
 });
 
+test('co-moving source files use their final location and leave unchanged references alone', async t => {
+  const { files, file, plan } = setup(t);
+  const doc = file('img/view.js', '// @img ./image.png 40%');
+  const other = file('app.js', '// @img ./img/image.png');
+  files.push(doc, other);
+  file('img/detail/.keep');
+  const move = ['img/view.js', 'img/detail/view.js'];
+  const unchanged = await plan(move, ['img/image.png', 'img/detail/image.png']);
+  assert.equal(unchanged.size, 1);
+  assert.equal(unchanged.get(other.fsPath)[0].text, './img/detail/image.png');
+  const renamed = await plan(['img/image.png', 'img/detail/cart.png'], move);
+  assert.equal(renamed.get(doc.fsPath)[0].text, './cart.png');
+  assert.equal(renamed.get(other.fsPath)[0].text, './img/detail/cart.png');
+});
+
 test('a folder rename matches only complete path components and accounts for sources inside the moved folder', async t => {
   const { file, files, plan } = setup(t);
   const main = file('index.js', '// @img img/image.png\n// @img img2/image.png\n// @img .\\img\\image.png');
@@ -138,4 +153,7 @@ test('source or destination symlinks cannot escape the trusted workspace', async
   assert.equal(await plan(['img/image.png', 'img/new.png']), undefined);
   files.push(file('main.js', '// @img ./img/image.png'));
   assert.equal(await plan(['img/image.png', 'linked/new.png']), undefined);
+  for (const target of ['linked/main.js', '../main.js']) {
+    assert.equal(await plan(['main.js', target], ['img/image.png', 'img/new.png']), undefined);
+  }
 });

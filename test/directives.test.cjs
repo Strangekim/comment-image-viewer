@@ -4,7 +4,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { languages, parseDirective, formatDirective, resolveLocalPath, previewSize, MAX_BYTES } = require('../out/directives.js');
-const { inspectImage } = require('../out/images.js');
+const { inspectImage, inspectRaster } = require('../out/images.js');
 
 test('legacy @img directives, indentation, CRLF, quotes and spaces', () => {
   for (const text of ['// @img ./a b.PNG 60%', '  //@img "./a b.PNG" 60%  \r']) {
@@ -45,6 +45,16 @@ test('limit preview size while retaining aspect ratio and percentage', () => {
   assert.deepEqual(previewSize(800, 200, 50, 420), {width:400,height:100});
   assert.deepEqual(previewSize(1024, 1536, 100, 420), {width:187,height:280});
   assert.deepEqual(previewSize(1,1,1,100), {width:1,height:1});
+});
+
+test('JPEG preview and annotation dimensions match the EXIF-oriented canvas', () => {
+  const header = Buffer.from('ffd8ffe100224578696600004d4d002a00000008000101120003000000010006000000000000' +
+    'ffc00011080050002803012200021101031101', 'hex');
+  for (let orientation = 1; orientation <= 8; orientation++) {
+    header.writeUInt16BE(orientation, 30);
+    const expected = orientation <= 4 ? { width: 40, height: 80 } : { width: 80, height: 40 };
+    assert.deepEqual(inspectRaster(header), { ...expected, suffix: 'jpg' }, 'EXIF ' + orientation);
+  }
 });
 
 test('loads original real fixture, missing, malformed and over-limit files fail gracefully', async t => {

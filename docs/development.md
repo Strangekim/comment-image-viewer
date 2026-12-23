@@ -6,4 +6,4 @@ Run `npm run vsix` to create a local package. Run `node test/verify-install.cjs`
 
 CI runs the layout check on Linux using a virtual display. Pull requests and release builds also run the editor tests on Windows and macOS. See the [published baseline](marketplace-baseline.md) and [release procedure](publishing.md).
 
-The [demo](images/preview.gif) uses [echo.png](images/echo.png). The Marketplace README pins its media URLs to the commit containing those files. When replacing a screenshot, commit the asset before updating the URL. Documentation images stay out of the VSIX.
+The [demo](images/preview.gif) uses [cart.png](images/cart.png). The Marketplace README pins its media URLs to the commit containing those files. When replacing a screenshot, commit the asset before updating the URL. Documentation images stay out of the VSIX.

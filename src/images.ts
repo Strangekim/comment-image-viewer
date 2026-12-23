@@ -22,8 +22,11 @@ export function inspectRaster(bytes: Uint8Array) {
   const suffix = rasterType(header);
   if (!suffix) { return; }
   try {
-    const { width, height, type } = imageSize(header);
+    const { width, height, type, orientation = 1 } = imageSize(header);
     if (type === suffix && width > 0 && height > 0 && width * height <= 32_000_000) {
+      if (type === 'jpg' && orientation >= 5 && orientation <= 8) {
+        return { width: height, height: width, suffix };
+      }
       return { width, height, suffix };
     }
   } catch {

@@ -16,7 +16,7 @@ function moved(filename: string, moves: Move[]) {
   }
 }
 
-function replacement(source: string, root: string, moves: Move[], line: string, language: string) {
+function replacement(source: string, destination: string, root: string, moves: Move[], line: string, language: string) {
   const directive = parseDirective(line, language);
   if (!directive) { return; }
   const { reference } = directive;
@@ -25,7 +25,6 @@ function replacement(source: string, root: string, moves: Move[], line: string, 
   const target = moved(original, moves);
   if (!target || !isImagePath(target) || !within(root, target)) { return; }
 
-  const destination = moved(source, moves) ?? source;
   let next = path.relative(path.dirname(destination), target).split(path.sep).join('/');
   if (/^[.][\/\\]/.test(reference) && !next.startsWith('../')) { next = './' + next; }
   if (reference.includes('\\') && !reference.includes('/')) { next = next.replaceAll('/', '\\'); }
@@ -60,9 +59,12 @@ export function replaceImageReference(sourceLine: string, languageId: string, ne
 async function plan(api: VSCode, event: vs.FileWillRenameEvent) {
   const { workspace } = api;
   const groups = new Map<string, { folder: vs.WorkspaceFolder; moves: Move[] }>();
+  const destinations = new Map<string, vs.Uri>();
   for (const { oldUri, newUri } of event.files) {
     if (event.token.isCancellationRequested) { return; }
-    if (!local(oldUri) || !local(newUri)) { continue; }
+    if (!local(oldUri)) { continue; }
+    destinations.set(oldUri.fsPath, newUri);
+    if (!local(newUri)) { continue; }
     const folder = workspace.getWorkspaceFolder(oldUri);
     const root = folder?.uri.fsPath;
     if (!folder || !root || !local(folder.uri) || workspace.getWorkspaceFolder(newUri)?.uri.fsPath !== root ||
@@ -93,6 +95,10 @@ async function plan(api: VSCode, event: vs.FileWillRenameEvent) {
       const filename = uri.fsPath;
       const stat = await lstat(filename);
       if (!stat.isFile() || stat.size > 2_000_000 || !within(base, await realpath(filename))) { return; }
+      const to = destinations.get(filename);
+      if (to && (!local(to) || workspace.getWorkspaceFolder(to)?.uri.fsPath !== root ||
+        !within(base, await realpath(path.dirname(to.fsPath))))) { return; }
+      const destination = to?.fsPath ?? moved(filename, moves) ?? filename;
       let doc = open.get(filename);
       if (!doc) {
         const bytes = await readFile(filename);
@@ -105,7 +111,7 @@ async function plan(api: VSCode, event: vs.FileWillRenameEvent) {
       const changes: vs.TextEdit[] = [];
       const lines = text.split(/\r\n|\n|\r/);
       for (let i = 0; i < lines.length; i++) {
-        const update = replacement(filename, root, moves, lines[i], doc.languageId);
+        const update = replacement(filename, destination, root, moves, lines[i], doc.languageId);
         if (update) {
           const range = new api.Range(i, update.start, i, update.end);
           changes.push(api.TextEdit.replace(range, update.text));
